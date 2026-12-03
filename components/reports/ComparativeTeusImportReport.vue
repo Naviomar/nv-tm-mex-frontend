@@ -206,7 +206,7 @@
           Comparative TEUs Report will download an Excel workbook containing:
           <ul class="pl-4 mt-1">
             <li>
-              <strong>Ejecutivo:</strong> base sheet — TEU summary per executive/client, based on ETA.
+              <strong>Ejecutivo:</strong> base sheet — total TEUs per executive (one row each), based on ETA.
             </li>
             <li>
               <strong>Clientes:</strong> TEU summary per client/executive, based on ETA.
