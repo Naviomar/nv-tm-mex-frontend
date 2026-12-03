@@ -2,6 +2,7 @@ import { type FetchOptions, type $Fetch } from 'ofetch'
 
 // locals
 import FetchFactory from '../../factory'
+import type { LetterReceptionClient, LetterReceptionFilters, LetterReceptionKind } from '~/typings/catalogs/letterReception'
 
 type IPagination = {
   page: string
@@ -158,6 +159,24 @@ class ConsigneesModule extends FetchFactory<any> {
       ...fetchOptions,
     }
     return this.call('GET', `${this.RESOURCE}/export-excel`, fetchOptions)
+  }
+
+  async getLettersReception(
+    filters: LetterReceptionFilters,
+  ): Promise<{ year: number; years: number[]; clients: LetterReceptionClient[] }> {
+    return this.call('GET', `${this.RESOURCE}/letters-reception`, { query: filters })
+  }
+
+  async markLettersReception(body: {
+    letters: { type: string; id: number }[]
+    kind: LetterReceptionKind
+    date: string | null
+  }): Promise<{ updated: number }> {
+    return this.call('POST', `${this.RESOURCE}/letters-reception`, { body })
+  }
+
+  async exportLettersReception(filters: LetterReceptionFilters) {
+    return this.call('GET', `${this.RESOURCE}/letters-reception/export-excel`, { query: filters, responseType: 'blob' })
   }
 
   async exportMissingNotificationsExcel(fetchOptions?: FetchOptions) {

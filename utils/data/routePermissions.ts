@@ -73,6 +73,7 @@ export const routePermissions: RoutePermissionRule[] = [
   { path: '/configuration/custom-agents/view-:id', permission: 'customs-agents-view' },
   // customers
   { path: '/configuration/customers/add', permission: 'customers-create' },
+  { path: '/configuration/customers/letters-reception', permission: 'menu-configuration-customers' },
   { path: '/configuration/customers/edit-:id', permission: 'customers-edit' },
   { path: '/configuration/customers/groups/add', permission: 'consignee-groups-create' },
   // destinations

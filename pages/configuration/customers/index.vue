@@ -6,6 +6,11 @@
         <v-btn color="secondary" to="/configuration/customers/groups">
           <v-icon>mdi-account-group-outline</v-icon> Customer groups
         </v-btn>
+        <Can permission="menu-configuration-customers">
+          <v-btn color="secondary" to="/configuration/customers/letters-reception">
+            <v-icon>mdi-email-check-outline</v-icon> Letters reception
+          </v-btn>
+        </Can>
         <v-btn color="secondary" to="/configuration/customers/missing-notifications">
           <v-icon>mdi-bell-alert-outline</v-icon> Customers Admin Notifications
         </v-btn>
