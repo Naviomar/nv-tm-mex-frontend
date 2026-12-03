@@ -47,6 +47,24 @@
           <div>
             <InputText name="warranty_valid_to" type="date" density="compact" variant="solo-filled" label="Valid to" />
           </div>
+          <div>
+            <InputText
+              name="email_received_at"
+              type="date"
+              density="compact"
+              variant="solo-filled"
+              label="Received by email on"
+            />
+          </div>
+          <div>
+            <InputText
+              name="original_received_at"
+              type="date"
+              density="compact"
+              variant="solo-filled"
+              label="Original received on"
+            />
+          </div>
           <div class="col-span-2">
             <div class="flex justify-end items-center">
               <v-btn class="mr-4" color="secondary" @click="toggle"> Cancel </v-btn>
@@ -87,7 +105,13 @@
                   ></v-btn>
                 </div>
               </td>
-              <td class="whitespace-nowrap">{{ item.custom_agent?.short_name }}</td>
+              <td class="whitespace-nowrap">
+                {{ item.custom_agent?.short_name }}
+                <!-- Under the agent name: extra columns would fall outside the card. -->
+                <div class="text-caption text-medium-emphasis">
+                  Email: {{ item.email_received_at || 'pending' }} · Original: {{ item.original_received_at || 'pending' }}
+                </div>
+              </td>
               <td class="whitespace-nowrap">{{ item.port?.name }}</td>
               <td class="whitespace-nowrap">{{ item.valid_from }}</td>
               <td class="whitespace-nowrap">{{ item.valid_to }}</td>
@@ -143,6 +167,24 @@
                 density="compact"
                 variant="solo-filled"
                 label="Valid to"
+              />
+            </div>
+            <div>
+              <InputText
+                name="email_received_at"
+                type="date"
+                density="compact"
+                variant="solo-filled"
+                label="Received by email on"
+              />
+            </div>
+            <div>
+              <InputText
+                name="original_received_at"
+                type="date"
+                density="compact"
+                variant="solo-filled"
+                label="Original received on"
               />
             </div>
           </div>
@@ -250,6 +292,8 @@ const closeAddForm = () => {
     warranty_agent_id: undefined,
     warranty_valid_from: undefined,
     warranty_valid_to: undefined,
+    email_received_at: undefined,
+    original_received_at: undefined,
   })
 }
 
@@ -261,6 +305,8 @@ const editWarrantyLetter = async (item: any) => {
     warranty_agent_id: item.custom_agent_id,
     warranty_valid_from: item.valid_from,
     warranty_valid_to: item.valid_to,
+    email_received_at: item.email_received_at,
+    original_received_at: item.original_received_at,
   })
   formWarrantyLetter.value.show = true
   // hide add form
@@ -303,6 +349,8 @@ const toggle = () => {
       warranty_agent_id: undefined,
       warranty_valid_from: undefined,
       warranty_valid_to: undefined,
+      email_received_at: undefined,
+      original_received_at: undefined,
     })
   }
 }
@@ -319,6 +367,8 @@ const onSuccess = async (values: any) => {
     warranty_agent_id: undefined,
     warranty_valid_from: undefined,
     warranty_valid_to: undefined,
+    email_received_at: undefined,
+    original_received_at: undefined,
     port_id: undefined,
   })
   emit('refresh')

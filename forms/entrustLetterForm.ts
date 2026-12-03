@@ -8,6 +8,8 @@ const schema = toTypedSchema(
     port_id: yup.string().required('Port is required'),
     entrust_valid_from: yup.string().required('Valid from is required'),
     entrust_valid_to: yup.string().required('Valid to is required'),
+    email_received_at: yup.string().nullable(),
+    original_received_at: yup.string().nullable(),
   })
 )
 
