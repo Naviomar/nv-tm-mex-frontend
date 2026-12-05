@@ -1,11 +1,11 @@
 <template>
   <div>
     <div v-if="checklist && checklist.can_proceed === false">
-      <v-alert v-if="!checklist.authorized" type="error" class="mb-4" border="start" prominent>
-        <div class="font-bold mb-1">Revalidation checklist</div>
-        <RevalidationChecks v-if="checklist.checks?.length" :checks="checklist.checks" />
-        <template v-else>{{ checklist.message }}</template>
-      </v-alert>
+      <template v-if="!checklist.authorized">
+        <v-alert type="error" class="mb-4" border="start" prominent>{{ checklist.message }}</v-alert>
+        <!-- Executives also get the point by point detail, even when they can edit the reference -->
+        <RevalidationChecks v-if="isExecutive && checklist.checks?.length" :checks="checklist.checks" class="mb-4" />
+      </template>
       <v-alert v-else type="success" class="mb-4" border="start" prominent>
         Autorización concedida. Puedes continuar con la revalidación electrónica a pesar de los temas pendientes.
       </v-alert>
@@ -45,6 +45,9 @@ const props = defineProps({
 })
 
 const checklist = ref<any>(null)
+
+const { can } = useCheckUser()
+const isExecutive = computed(() => can('sea-import-revalidation-request'))
 
 const emits = defineEmits(['updateReference'])
 
