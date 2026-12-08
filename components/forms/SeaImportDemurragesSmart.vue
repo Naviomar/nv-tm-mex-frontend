@@ -38,7 +38,7 @@
                 <template v-else>-</template>
               </td>
               <td>
-                <template v-if="lineCost(row.container) > 0">{{ formatToCurrency(lineCost(row.container)) }} USD</template>
+                <template v-if="row.isFirst && lineCost(row.container) > 0">{{ formatToCurrency(lineCost(row.container)) }} USD</template>
                 <template v-else>-</template>
               </td>
               <td>
@@ -92,8 +92,9 @@ const rows = computed(() => {
   const containers = props.referencia.containers ?? []
   return containers.flatMap((container: any) => {
     const containerCharges = (props.charges ?? []).filter((c: any) => c.reference_container_id === container.id)
-    if (containerCharges.length === 0) return [{ container, charge: null }]
-    return containerCharges.map((charge: any) => ({ container, charge }))
+    if (containerCharges.length === 0) return [{ container, charge: null, isFirst: true }]
+    // The line cost belongs to the container: show it once even with several charges
+    return containerCharges.map((charge: any, i: number) => ({ container, charge, isFirst: i === 0 }))
   })
 })
 </script>

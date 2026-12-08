@@ -41,10 +41,7 @@
               <span v-else class="text-caption opacity-60">—</span>
             </td>
             <td class="text-center">
-              <v-chip v-if="containerInvoices.length" :color="isPaid ? 'success' : 'warning'" size="small">
-                {{ isPaid ? 'Paid' : 'Pending' }}
-              </v-chip>
-              <span v-else class="text-caption opacity-60">—</span>
+              <DemurrageBillingStatusChip :container="container" />
             </td>
             <td>
               <div v-if="containerInvoices.length" class="flex flex-col gap-1">
@@ -95,10 +92,6 @@ const lineCostTotal = computed(() => {
 
 const containerInvoices = computed(() => {
   return props.container?.demurrage_invoices || []
-})
-
-const isPaid = computed(() => {
-  return containerInvoices.value.length > 0 && containerInvoices.value.every((invoice: any) => invoice.is_paid)
 })
 
 const isInvoiceTm = (invoice: any) => {

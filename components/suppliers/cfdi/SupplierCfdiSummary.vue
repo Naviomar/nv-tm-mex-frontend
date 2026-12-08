@@ -25,7 +25,8 @@
       <div class="flex flex-wrap items-center gap-2">
         <SatValidationStatus v-if="supplierCfdi.uuid" :supplierCfdi="supplierCfdi" @validated="(r: any) => emit('sat-validated', r)" />
         <ButtonDownloadS3Object2 :s3Path="supplierCfdi.xml_attachment" label="XML" />
-        <ButtonDownloadS3Object2 :s3Path="supplierCfdi.pdf_attachment" label="Zip" />
+        <ButtonDownloadS3Object2 :s3Path="supplierCfdi.pdf_attachment" label="PDF" />
+        <ButtonDownloadS3Object2 v-if="supplierCfdi.zip_attachment" :s3Path="supplierCfdi.zip_attachment" icon="mdi-folder-zip-outline" label="Soportes (ZIP)" />
       </div>
     </div>
 

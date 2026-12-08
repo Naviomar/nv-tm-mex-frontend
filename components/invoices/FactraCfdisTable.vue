@@ -289,7 +289,7 @@
                 <template v-for="col in visibleColumns" :key="col.key">
                   <th v-if="col.key === 'actions'" class="text-left">Actions</th>
                   <th v-else-if="col.key === 'xml'" class="text-left">XML</th>
-                  <th v-else-if="col.key === 'zip'" class="text-left">Zip</th>
+                  <th v-else-if="col.key === 'zip'" class="text-left">PDF</th>
                   <th v-else-if="col.key === 'reqPayment'" class="text-left"># Req payment</th>
                   <th v-else-if="col.key === 'reissued'" class="text-left">Reissued</th>
                   <th v-else-if="col.key === 'serieFolio'" class="text-left">Serie-Folio</th>
@@ -515,7 +515,10 @@
                     </div>
                   </td>
                   <td v-if="col.key === 'zip'">
-                    <ButtonDownloadS3Object2 :s3Path="cfdi.pdf_attachment" />
+                    <div class="flex items-center gap-1">
+                      <ButtonDownloadS3Object2 :s3Path="cfdi.pdf_attachment" />
+                      <ButtonDownloadS3Object2 v-if="cfdi.zip_attachment" :s3Path="cfdi.zip_attachment" icon="mdi-folder-zip-outline" label="ZIP" />
+                    </div>
                   </td>
                   <td v-if="col.key === 'reqPayment'">
                     <template v-for="reqPay in getUniqueReqPayments(cfdi)" :key="`pay-${reqPay.id}`">
@@ -744,7 +747,7 @@ const onLayoutFilterHidden = (key: string) => {
 const tableColumnDefs = [
   { key: 'actions', label: 'Actions', locked: true },
   { key: 'xml', label: 'XML' },
-  { key: 'zip', label: 'Zip' },
+  { key: 'zip', label: 'PDF' },
   { key: 'reqPayment', label: '# Req payment' },
   { key: 'reissued', label: 'Reissued' },
   { key: 'serieFolio', label: 'Serie-Folio', locked: true },

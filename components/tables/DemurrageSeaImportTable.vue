@@ -272,7 +272,10 @@
                 </td>
                 <td v-else-if="col.key === 'invoice'">
                   <div class="grid grid-cols-1 gap-1">
-                    <div v-if="!(item.demurrage_invoices || []).length">
+                    <v-chip v-if="item.demurrage_pending_invoice > 0" size="small" color="warning" class="w-fit">
+                      {{ formatToCurrency(item.demurrage_pending_invoice) }} to invoice
+                    </v-chip>
+                    <div v-else-if="!(item.demurrage_invoices || []).length">
                       <v-chip size="small" color="grey-lighten-3" variant="flat">None</v-chip>
                     </div>
                     <v-tooltip
@@ -363,7 +366,7 @@ const initialFilters = {
 }
 
 const invoiceRefStatusItems = [
-  { title: 'Without invoice', value: 'without_invoice' },
+  { title: 'Pending to invoice', value: 'without_invoice' },
   { title: 'With invoice', value: 'with_invoice' },
 ]
 
