@@ -624,13 +624,8 @@
                           <td>{{ formatDateString(calc.created_at) }}</td>
                           <td>{{ calc.creator?.name }}</td>
                           <td class="text-center">
-                            <v-chip
-                              v-if="getContainerInvoices(container).length"
-                              :color="isContainerPaid(container) ? 'success' : 'warning'"
-                              size="small"
-                            >
-                              {{ isContainerPaid(container) ? 'Paid' : 'Pending' }}
-                            </v-chip>
+                            <!-- Billing status is per container, so it only applies to the current calculation -->
+                            <DemurrageBillingStatusChip v-if="index2 === 0" :container="container" />
                             <span v-else class="text-caption opacity-60">—</span>
                           </td>
                           <td>
@@ -781,6 +776,14 @@
         </v-card-title>
         <v-card-text>
           <v-alert
+            v-if="hasDemurrageInvoices && referencia.demurrage_pending_invoice > 0"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            class="mb-2"
+            :text="`${formatToCurrency(referencia.demurrage_pending_invoice)} USD of demurrage (IVA included) is still to be invoiced.`"
+          />
+          <v-alert
             v-if="!hasDemurrageInvoices"
             type="info"
             variant="tonal"
@@ -903,11 +906,6 @@ const viewInvoice = (invoice: any) => {
 
 const getContainerInvoices = (container: any) => {
   return container?.demurrage_invoices || []
-}
-
-const isContainerPaid = (container: any) => {
-  const invoices = getContainerInvoices(container)
-  return invoices.length > 0 && invoices.every((invoice: any) => invoice.is_paid)
 }
 
 const canUpdateRates = computed(() => {
