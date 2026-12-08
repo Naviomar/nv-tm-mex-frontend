@@ -6,7 +6,7 @@
       <span class="d-inline-flex">
         <v-icon size="16" class="text-medium-emphasis">mdi-information-outline</v-icon>
         <v-tooltip activator="parent" location="top" max-width="380">
-          An executive can request their available rebate minus the overdue debt of all their customers together. That part of the rebate stays until the customers pay.
+          Each customer is checked on its own: their available rebate minus their own overdue debt. A customer's debt never holds the rebate of another one.
         </v-tooltip>
       </span>
       <v-spacer />
@@ -36,15 +36,25 @@
         </div>
         <div>
           <div class="text-xs text-medium-emphasis">
-            − Overdue debt of their customers
+            − Held by overdue debt
             <v-icon v-if="limit.customers.length" size="14">mdi-chevron-down</v-icon>
             <v-menu v-if="limit.customers.length" activator="parent" location="bottom start">
-              <v-card max-width="420">
+              <v-card max-width="560">
                 <v-table density="compact">
+                  <thead>
+                    <tr>
+                      <th>Customer</th>
+                      <th class="text-right">Rebate</th>
+                      <th class="text-right">Overdue debt</th>
+                      <th class="text-right">Can request</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     <tr v-for="row in limit.customers" :key="row.customer">
                       <td>{{ row.customer }}</td>
+                      <td class="text-right whitespace-nowrap">{{ formatToCurrency(row.rebate) }}</td>
                       <td class="text-right whitespace-nowrap">{{ formatToCurrency(row.amount) }}</td>
+                      <td class="text-right whitespace-nowrap">{{ formatToCurrency(row.available) }}</td>
                     </tr>
                   </tbody>
                 </v-table>
