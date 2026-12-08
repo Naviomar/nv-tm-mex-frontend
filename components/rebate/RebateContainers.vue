@@ -363,12 +363,15 @@
             <template v-else>Up to <strong>{{ formatToCurrency(advances.reduce((s, a) => s + a.pending, 0)) }}</strong> is withheld for {{ advances.map((a) => a.case).join(', ') }} if the selection includes rebate of those customers.</template>
           </v-alert>
           <v-alert v-if="limitExceeded" type="error" variant="tonal" density="compact" class="mb-3">
-            {{ limits[0].executive }} can request <strong>{{ formatToCurrency(limits[0].available) }}</strong>
-            (available rebate {{ formatToCurrency(limits[0].rebate) }} minus the overdue debt of their customers {{ formatToCurrency(limits[0].debt) }}). Reduce the selection.
+            <div v-for="row in exceededCustomers" :key="row.consignee_id">
+              {{ row.customer }}: can request <strong>{{ formatToCurrency(row.available) }}</strong>
+              (overdue debt {{ formatToCurrency(row.amount) }}) and {{ formatToCurrency(row.selected) }} is selected.
+            </div>
+            Remove those containers from the selection.
           </v-alert>
-          <div v-else-if="limits.length === 1" class="text-sm text-medium-emphasis mb-3">
-            {{ limits[0].executive }} can request up to <strong>{{ formatToCurrency(limits[0].available) }}</strong>.
-          </div>
+          <v-alert v-else-if="allMode && debtCustomers.length" type="warning" variant="tonal" density="compact" class="mb-3">
+            With overdue debt: {{ debtCustomers.map((c) => `${c.customer} (can request ${formatToCurrency(c.available)})`).join(', ') }}.
+          </v-alert>
           <ul class="grid gap-2 text-sm">
             <li class="flex gap-2"><v-icon size="18">mdi-file-tree-outline</v-icon>Rebate is paid per whole reference: all the containers of each selected reference are included, and a reference with any held container is left out.</li>
             <li class="flex gap-2"><v-icon size="18">mdi-cash-minus</v-icon>Any customer debt handled by a special case is deducted from the payment.</li>
@@ -558,8 +561,20 @@ const selectedAmountTotal = computed(() =>
     ? Math.max((summary.value?.new_for_export.amount ?? 0) - [...excluded.value.values()].reduce((sum, amount) => sum + amount, 0), 0)
     : selectedAmount.value,
 )
-// With a single executive in view the limit is known before sending: the backend applies the same rule.
-const limitExceeded = computed(() => limits.value.length === 1 && selectedAmountTotal.value - limits.value[0].available > 0.005)
+// Each customer is limited by their own debt. Checked here for an explicit selection; the backend always applies the rule.
+const debtCustomers = computed<any[]>(() => limits.value.flatMap((limit) => limit.customers))
+const exceededCustomers = computed(() => {
+  if (allMode.value) return []
+  const byCustomer = new Map<number, number>()
+  for (const [id, amount] of selected.value) {
+    const customer = Number(selectedCustomer.get(id))
+    byCustomer.set(customer, (byCustomer.get(customer) ?? 0) + amount)
+  }
+  return debtCustomers.value
+    .map((c) => ({ ...c, selected: byCustomer.get(c.consignee_id) ?? 0 }))
+    .filter((c) => c.selected - c.available > 0.005)
+})
+const limitExceeded = computed(() => exceededCustomers.value.length > 0)
 
 // Rebate is paid per whole reference: ticking a container ticks every container of its reference on the page
 // (the request adds the ones on other pages; a reference with any held container can't be requested).
