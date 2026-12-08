@@ -1,5 +1,6 @@
 <template>
-  <div class="rounded-lg shadow flex flex-col gap-4 w-full">
+  <div class="flex flex-col xl:flex-row items-start gap-6 w-full">
+  <div class="rounded-lg shadow flex flex-col gap-4 w-full xl:w-[620px] shrink-0">
     <div class="font-bold text-lg">Demurrage Estatus Report</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <!-- Cliente -->
@@ -69,12 +70,18 @@
         </span>
       </div>
     </div>
-    <!-- Botón Exportar -->
-    <div class="flex items-end">
-      <v-btn color="primary" class="w-full" @click="exportDemurragesReportXlsx" prepend-icon="mdi-file-excel">
+    <div class="flex items-end gap-2">
+      <v-btn color="primary" class="flex-1" @click="exportDemurragesReportXlsx" prepend-icon="mdi-file-excel">
         Exportar a Excel
       </v-btn>
+      <v-btn color="primary" variant="outlined" class="flex-1" :loading="loadingCharts" @click="generateCharts" prepend-icon="mdi-chart-bar">
+        Generar gráficas
+      </v-btn>
     </div>
+  </div>
+  <div class="flex-1 min-w-0 w-full">
+    <DemurrageReportCharts v-if="chartData" :data="chartData" />
+  </div>
   </div>
 </template>
 
@@ -130,18 +137,34 @@ const searchCustomerGroups = async () => {
   }
 }
 
+const reportQuery = () =>
+  flattenArraysToCommaSeparatedString({
+    ...filters.value,
+    startDate: formatDate(filters.value.startDate),
+    endDate: formatDate(filters.value.endDate),
+  })
+
+const chartData = ref<any>(null)
+const loadingCharts = ref(false)
+
+const generateCharts = async () => {
+  try {
+    loadingCharts.value = true
+    chartData.value = await $api.demurrages.reportCharts({ query: reportQuery() })
+  } catch (e) {
+    console.error(e)
+    snackbar.add({ type: 'error', text: 'No se pudieron generar las gráficas.' })
+  } finally {
+    loadingCharts.value = false
+  }
+}
+
 const exportDemurragesReportXlsx = async () => {
   try {
     loadingStore.start()
 
     const response = (await $api.demurrages.exportXlsxReport({
-      query: {
-        ...flattenArraysToCommaSeparatedString({
-          ...filters.value,
-          startDate: formatDate(filters.value.startDate),
-          endDate: formatDate(filters.value.endDate),
-        }),
-      },
+      query: reportQuery(),
     })) as any
 
     const blob = new Blob([response], {

@@ -10,7 +10,7 @@
               <v-tab prepend-icon="mdi-file-chart-outline" text="Estatus" value="option-1"></v-tab>
             </v-tabs>
 
-            <v-tabs-window v-model="tab">
+            <v-tabs-window v-model="tab" class="flex-1 min-w-0">
               <v-tabs-window-item value="option-1">
                 <v-card flat>
                   <v-card-text>
