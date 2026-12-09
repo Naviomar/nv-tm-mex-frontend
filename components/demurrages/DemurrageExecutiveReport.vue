@@ -56,15 +56,9 @@
       </v-btn-toggle>
       <v-btn color="primary" :loading="loading" prepend-icon="mdi-refresh" @click="load">Actualizar</v-btn>
 
-      <v-menu location="bottom end">
-        <template #activator="{ props: menu }">
-          <v-btn v-bind="menu" variant="outlined" color="primary" prepend-icon="mdi-file-pdf-box" :loading="downloading">Descargar reporte del correo</v-btn>
-        </template>
-        <v-list density="compact">
-          <v-list-item prepend-icon="mdi-calendar-today" title="Reporte diario" subtitle="Antigüedad de las demoras" @click="downloadDigest('daily')" />
-          <v-list-item prepend-icon="mdi-calendar-week" title="Reporte semanal" subtitle="Costo y falta por cobrar" @click="downloadDigest('weekly')" />
-        </v-list>
-      </v-menu>
+      <v-btn variant="outlined" color="primary" prepend-icon="mdi-file-excel" :loading="downloading" @click="downloadExcel">
+        Descargar Excel del correo
+      </v-btn>
 
       <v-menu :close-on-content-click="false" location="bottom end">
         <template #activator="{ props: menu }">
@@ -252,18 +246,18 @@ const query = () => {
 }
 
 const downloading = ref(false)
-// Mismo reporte que se envía por correo, en PDF. Siempre es del día de hoy y de los últimos 12 meses (no usa los filtros).
-const downloadDigest = async (period: 'daily' | 'weekly') => {
+// Mismo Excel que se adjunta al correo: arribos de los últimos 12 meses, no depende de los filtros de pantalla.
+const downloadExcel = async () => {
   try {
     downloading.value = true
-    const response = (await $api.demurrages.reportExecutiveDigest({ query: { period } })) as any
+    const response = (await $api.demurrages.reportExecutiveExcel()) as any
     const link = document.createElement('a')
-    link.href = window.URL.createObjectURL(new Blob([response], { type: 'application/pdf' }))
-    link.download = `reporte-${period === 'weekly' ? 'semanal' : 'diario'}-demoras-${iso(new Date()).replaceAll('-', '')}.pdf`
+    link.href = window.URL.createObjectURL(new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+    link.download = `demoras-${iso(new Date()).replaceAll('-', '')}.xlsx`
     link.click()
   } catch (e) {
     console.error(e)
-    error.value = 'No se pudo descargar el reporte.'
+    error.value = 'No se pudo descargar el Excel.'
   } finally {
     downloading.value = false
   }

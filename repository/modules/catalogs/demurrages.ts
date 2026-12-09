@@ -124,9 +124,9 @@ class DemurragesModule extends FetchFactory<any> {
     return this.call('GET', `${this.RESOURCE}/report-executive`, fetchOptions)
   }
 
-  async reportExecutiveDigest(fetchOptions?: FetchOptions) {
+  async reportExecutiveExcel(fetchOptions?: FetchOptions) {
     fetchOptions = { responseType: 'blob', ...fetchOptions }
-    return this.call('GET', `${this.RESOURCE}/report-executive/digest`, fetchOptions)
+    return this.call('GET', `${this.RESOURCE}/report-executive/excel`, fetchOptions)
   }
 
   async reportExecutiveDetail(fetchOptions?: FetchOptions) {

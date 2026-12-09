@@ -8,7 +8,7 @@
           <div class="flex">
             <v-tabs v-model="tab" color="primary" direction="vertical">
               <v-tab prepend-icon="mdi-file-chart-outline" text="Estatus" value="option-1"></v-tab>
-              <v-tab prepend-icon="mdi-briefcase-variant-outline" text="Executive" value="option-2"></v-tab>
+              <v-tab v-if="canViewExecutive" prepend-icon="mdi-briefcase-variant-outline" text="Executive" value="option-2"></v-tab>
             </v-tabs>
 
             <v-tabs-window v-model="tab" class="flex-1 min-w-0">
@@ -19,7 +19,7 @@
                   </v-card-text>
                 </v-card>
               </v-tabs-window-item>
-              <v-tabs-window-item value="option-2">
+              <v-tabs-window-item v-if="canViewExecutive" value="option-2">
                 <v-card flat>
                   <v-card-text>
                     <DemurrageExecutiveReport v-if="tab === 'option-2'" />
@@ -43,6 +43,7 @@ definePageMeta({
 
 const router = useRouter()
 const { hasPermission } = useCheckUser()
+const canViewExecutive = hasPermission('reports-demurrage-executive-view')
 
 // Check permissions and redirect if not authorized
 if (!hasPermission(menuPermissions.MaritimeImportDemurragesReports)) {
