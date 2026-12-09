@@ -56,9 +56,15 @@
       </v-btn-toggle>
       <v-btn color="primary" :loading="loading" prepend-icon="mdi-refresh" @click="load">Actualizar</v-btn>
 
-      <v-btn variant="outlined" color="primary" prepend-icon="mdi-file-excel" :loading="downloading" @click="downloadExcel">
-        Descargar Excel del correo
-      </v-btn>
+      <v-menu location="bottom end">
+        <template #activator="{ props: menu }">
+          <v-btn v-bind="menu" variant="outlined" color="primary" prepend-icon="mdi-file-excel" :loading="downloading">Descargar Excel del correo</v-btn>
+        </template>
+        <v-list density="compact">
+          <v-list-item prepend-icon="mdi-calendar-today" title="Correo diario" subtitle="Solo lo que cambió desde la foto anterior" @click="downloadExcel('daily')" />
+          <v-list-item prepend-icon="mdi-calendar-week" title="Correo semanal" subtitle="Reporte completo, últimos 12 meses" @click="downloadExcel('weekly')" />
+        </v-list>
+      </v-menu>
 
       <v-menu :close-on-content-click="false" location="bottom end">
         <template #activator="{ props: menu }">
@@ -246,18 +252,18 @@ const query = () => {
 }
 
 const downloading = ref(false)
-// Mismo Excel que se adjunta al correo: arribos de los últimos 12 meses, no depende de los filtros de pantalla.
-const downloadExcel = async () => {
+// Mismo Excel que se adjunta al correo (diario: cambios; semanal: completo). No depende de los filtros de pantalla.
+const downloadExcel = async (period: 'daily' | 'weekly') => {
   try {
     downloading.value = true
-    const response = (await $api.demurrages.reportExecutiveExcel()) as any
+    const response = (await $api.demurrages.reportExecutiveExcel({ query: { period } })) as any
     const link = document.createElement('a')
     link.href = window.URL.createObjectURL(new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
-    link.download = `demoras-${iso(new Date()).replaceAll('-', '')}.xlsx`
+    link.download = `${period === 'daily' ? 'cambios-demoras' : 'demoras'}-${iso(new Date()).replaceAll('-', '')}.xlsx`
     link.click()
   } catch (e) {
     console.error(e)
-    error.value = 'No se pudo descargar el Excel.'
+    error.value = period === 'daily' ? 'No se pudo descargar el Excel. El diario necesita una fotografía anterior con la cual comparar.' : 'No se pudo descargar el Excel.'
   } finally {
     downloading.value = false
   }
