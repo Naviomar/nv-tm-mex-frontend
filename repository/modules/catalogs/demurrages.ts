@@ -120,6 +120,19 @@ class DemurragesModule extends FetchFactory<any> {
     return this.call('GET', `${this.RESOURCE}/report-charts`, fetchOptions)
   }
 
+  async reportExecutive(fetchOptions?: FetchOptions) {
+    return this.call('GET', `${this.RESOURCE}/report-executive`, fetchOptions)
+  }
+
+  async reportExecutiveDigest(fetchOptions?: FetchOptions) {
+    fetchOptions = { responseType: 'blob', ...fetchOptions }
+    return this.call('GET', `${this.RESOURCE}/report-executive/digest`, fetchOptions)
+  }
+
+  async reportExecutiveDetail(fetchOptions?: FetchOptions) {
+    return this.call('GET', `${this.RESOURCE}/report-executive/detail`, fetchOptions)
+  }
+
   async exportXlsxReport(fetchOptions?: FetchOptions) {
     fetchOptions = {
       responseType: 'blob',

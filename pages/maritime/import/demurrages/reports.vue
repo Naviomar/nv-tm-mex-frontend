@@ -8,6 +8,7 @@
           <div class="flex">
             <v-tabs v-model="tab" color="primary" direction="vertical">
               <v-tab prepend-icon="mdi-file-chart-outline" text="Estatus" value="option-1"></v-tab>
+              <v-tab prepend-icon="mdi-briefcase-variant-outline" text="Executive" value="option-2"></v-tab>
             </v-tabs>
 
             <v-tabs-window v-model="tab" class="flex-1 min-w-0">
@@ -15,6 +16,13 @@
                 <v-card flat>
                   <v-card-text>
                     <DemurrageReportStatusWidget />
+                  </v-card-text>
+                </v-card>
+              </v-tabs-window-item>
+              <v-tabs-window-item value="option-2">
+                <v-card flat>
+                  <v-card-text>
+                    <DemurrageExecutiveReport v-if="tab === 'option-2'" />
                   </v-card-text>
                 </v-card>
               </v-tabs-window-item>

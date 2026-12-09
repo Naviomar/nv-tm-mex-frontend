@@ -1,23 +1,25 @@
 <template>
-  <div class="flex flex-col xl:flex-row items-start gap-6 w-full">
-  <div class="rounded-lg shadow flex flex-col gap-4 w-full xl:w-[620px] shrink-0">
-    <div class="font-bold text-lg">Demurrage Estatus Report</div>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <!-- Cliente -->
-      <div class="col-span-3">
-        <ACustomerSearch v-model="filters.customer_id" />
+  <!-- Cuadrícula de tarjetas: formulario, resumen y gráficas comparten columnas y alturas por fila -->
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 w-full items-stretch">
+    <v-card class="dem-card @container" elevation="0">
+      <div class="dem-card-header">
+        <div class="dem-card-icon"><v-icon color="primary" size="20">mdi-file-chart-outline</v-icon></div>
+        <div>
+          <div class="dem-card-title">Demurrage Estatus Report</div>
+          <div class="dem-card-subtitle">Filtros del reporte, Excel y gráficas</div>
+        </div>
       </div>
+      <v-divider />
+      <div class="dem-card-body">
+        <ACustomerSearch v-model="filters.customer_id" />
 
-      <div class="col-span-3">
         <AGlobalSearch
           :onSearch="searchCustomerGroups"
           v-model="filters.customer_group_id"
           validate-key="customer_group_id"
           label="Custmer group *"
         />
-      </div>
 
-      <div class="col-span-3">
         <v-autocomplete
           v-model="filters.is_parcial"
           label="Estatus *"
@@ -29,59 +31,83 @@
           item-value="value"
           clearable
           density="compact"
+          hide-details
         />
-      </div>
 
-      <div class="col-span-1">
-        <div class="text-caption text-medium-emphasis mb-1">Arribo desde (ETA)</div>
-        <v-date-picker
-          v-model="filters.startDate"
+        <v-select
+          v-model="filters.system"
+          label="Sistema"
+          :items="[
+            { value: 'all', name: 'TM1 y TM2' },
+            { value: 'tm2', name: 'Solo TM2 (sistema actual)' },
+            { value: 'tm1', name: 'Solo TM1 (sistema anterior)' },
+          ]"
+          item-title="name"
+          item-value="value"
           density="compact"
-          hide-header
-          show-adjacent-months
-          :max="filters.endDate ?? undefined"
-          :first-day-of-week="1"
-          locale="es"
-          elevation="0"
-          class="tm-border"
+          hide-details
         />
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="min-w-0">
+            <div class="text-caption text-medium-emphasis mb-1">Arribo desde (ETA)</div>
+            <v-date-picker
+              v-model="filters.startDate"
+              density="compact"
+              hide-header
+              show-adjacent-months
+              :max="filters.endDate ?? undefined"
+              :first-day-of-week="1"
+              locale="es"
+              elevation="0"
+              width="100%"
+              class="tm-border"
+            />
+          </div>
+          <div class="min-w-0">
+            <div class="text-caption text-medium-emphasis mb-1">Arribo hasta (ETA)</div>
+            <v-date-picker
+              v-model="filters.endDate"
+              density="compact"
+              hide-header
+              show-adjacent-months
+              :min="filters.startDate ?? undefined"
+              :first-day-of-week="1"
+              locale="es"
+              elevation="0"
+              width="100%"
+              class="tm-border"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <v-btn size="small" variant="tonal" @click="setRange('month')">Este mes</v-btn>
+          <v-btn size="small" variant="tonal" @click="setRange('90')">Últimos 90 días</v-btn>
+          <v-btn size="small" variant="tonal" @click="setRange('year')">Este año</v-btn>
+          <v-btn size="small" variant="text" prepend-icon="mdi-close" @click="setRange('clear')">Limpiar</v-btn>
+          <span v-if="filters.startDate || filters.endDate" class="text-caption text-medium-emphasis ml-auto">
+            {{ formatDate(filters.startDate) || '…' }} → {{ formatDate(filters.endDate) || '…' }}
+          </span>
+        </div>
+
+        <div class="flex gap-2 mt-auto">
+          <v-btn color="primary" class="flex-1" @click="exportDemurragesReportXlsx" prepend-icon="mdi-file-excel">
+            Exportar a Excel
+          </v-btn>
+          <v-btn color="primary" variant="outlined" class="flex-1" :loading="loadingCharts" @click="generateCharts" prepend-icon="mdi-chart-bar">
+            Generar gráficas
+          </v-btn>
+        </div>
       </div>
-      <div class="col-span-1">
-        <div class="text-caption text-medium-emphasis mb-1">Arribo hasta (ETA)</div>
-        <v-date-picker
-          v-model="filters.endDate"
-          density="compact"
-          hide-header
-          show-adjacent-months
-          :min="filters.startDate ?? undefined"
-          :first-day-of-week="1"
-          locale="es"
-          elevation="0"
-          class="tm-border"
-        />
-      </div>
-      <div class="col-span-1 md:col-span-2 flex items-center gap-2">
-        <v-btn size="small" variant="tonal" @click="setRange('month')">Este mes</v-btn>
-        <v-btn size="small" variant="tonal" @click="setRange('90')">Últimos 90 días</v-btn>
-        <v-btn size="small" variant="tonal" @click="setRange('year')">Este año</v-btn>
-        <v-btn size="small" variant="text" prepend-icon="mdi-close" @click="setRange('clear')">Limpiar</v-btn>
-        <span v-if="filters.startDate || filters.endDate" class="text-caption text-medium-emphasis ml-auto">
-          {{ formatDate(filters.startDate) || '…' }} → {{ formatDate(filters.endDate) || '…' }}
-        </span>
-      </div>
-    </div>
-    <div class="flex items-end gap-2">
-      <v-btn color="primary" class="flex-1" @click="exportDemurragesReportXlsx" prepend-icon="mdi-file-excel">
-        Exportar a Excel
-      </v-btn>
-      <v-btn color="primary" variant="outlined" class="flex-1" :loading="loadingCharts" @click="generateCharts" prepend-icon="mdi-chart-bar">
-        Generar gráficas
-      </v-btn>
-    </div>
-  </div>
-  <div class="flex-1 min-w-0 w-full">
+    </v-card>
+
     <DemurrageReportCharts v-if="chartData" :data="chartData" />
-  </div>
+    <v-card v-else class="dem-card items-center justify-center text-center pa-6" elevation="0">
+      <v-icon size="40" color="primary" class="mb-2">mdi-chart-bar</v-icon>
+      <div class="dem-card-title">Gráficas</div>
+      <div class="dem-card-subtitle">Elige los filtros y pulsa «Generar gráficas».</div>
+    </v-card>
   </div>
 </template>
 
@@ -94,6 +120,7 @@ const snackbar = useSnackbar()
 const filters = ref<any>({
   customer_id: '',
   customer_group_id: '',
+  system: 'all',
   parcial_total: '',
   startDate: null as Date | null,
   endDate: null as Date | null,
@@ -185,3 +212,47 @@ const exportDemurragesReportXlsx = async () => {
   }
 }
 </script>
+
+<style scoped>
+.dem-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 14px;
+  background: rgb(var(--v-theme-surface));
+  min-width: 0;
+}
+.dem-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+}
+.dem-card-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(var(--v-theme-primary), 0.1);
+}
+.dem-card-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  line-height: 1.2;
+}
+.dem-card-subtitle {
+  font-size: 0.76rem;
+  color: rgba(var(--v-theme-on-surface), 0.55);
+}
+.dem-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 18px;
+}
+</style>
