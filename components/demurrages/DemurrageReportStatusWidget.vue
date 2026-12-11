@@ -48,9 +48,20 @@
           hide-details
         />
 
+        <v-select
+          v-model="year"
+          :items="yearOptions"
+          label="Año de llegada (ETA)"
+          prepend-inner-icon="mdi-calendar-blank-outline"
+          clearable
+          density="compact"
+          hide-details
+          @update:model-value="applyYear"
+        />
+
         <div class="grid grid-cols-2 gap-3">
           <div class="min-w-0">
-            <div class="text-caption text-medium-emphasis mb-1">Arribo desde (ETA)</div>
+            <div class="text-caption text-medium-emphasis mb-1">Fecha de llegada (ETA) desde</div>
             <v-date-picker
               v-model="filters.startDate"
               density="compact"
@@ -65,7 +76,7 @@
             />
           </div>
           <div class="min-w-0">
-            <div class="text-caption text-medium-emphasis mb-1">Arribo hasta (ETA)</div>
+            <div class="text-caption text-medium-emphasis mb-1">Fecha de llegada (ETA) hasta</div>
             <v-date-picker
               v-model="filters.endDate"
               density="compact"
@@ -132,6 +143,21 @@ const formatDate = (d: Date | null) => {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
+
+const year = ref<number | null>(null)
+const yearOptions = computed(() => {
+  const current = new Date().getFullYear()
+  return Array.from({ length: current - 2021 }, (_, i) => current - i)
+})
+const applyYear = (value: number | null) => {
+  if (!value) return setRange('clear')
+  filters.value.startDate = new Date(value, 0, 1)
+  filters.value.endDate = new Date(value, 11, 31)
+}
+// Un atajo o fechas elegidas a mano dejan de corresponder a un año completo.
+watch(() => [filters.value.startDate, filters.value.endDate], ([from, to]) => {
+  if (year.value && !(from && to && from.getFullYear() === year.value && to.getFullYear() === year.value && from.getMonth() === 0 && to.getMonth() === 11)) year.value = null
+})
 
 const setRange = (preset: 'month' | '90' | 'year' | 'clear') => {
   const today = new Date()
