@@ -48,12 +48,12 @@
             label="Currency"
           />
         </div>
+        <div class="col-span-1">
+          <v-text-field v-model="filters.folio" clearable density="compact" label="# Note (folio)" hide-details />
+        </div>
         <div class="col-span-1 flex gap-2">
           <v-btn size="small" color="secondary" @click="$emit('clear')"> Clear </v-btn>
           <v-btn size="small" color="primary" @click="$emit('search')"> Search </v-btn>
-        </div>
-        <div v-if="false" class="col-span-1">
-          <v-text-field v-model="filters.folio" clearable density="compact" label="# Note" />
         </div>
       </div>
     </div>
