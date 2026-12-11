@@ -46,8 +46,19 @@
         hide-details
         class="dx-filter-small"
       />
-      <v-text-field v-model="filters.startDate" type="date" label="Llegada desde" density="compact" hide-details clearable class="dx-filter-date" />
-      <v-text-field v-model="filters.endDate" type="date" label="Llegada hasta" density="compact" hide-details clearable class="dx-filter-date" />
+      <v-select
+        v-model="year"
+        :items="yearOptions"
+        label="Año de llegada"
+        prepend-inner-icon="mdi-calendar-blank-outline"
+        clearable
+        density="compact"
+        hide-details
+        class="dx-filter-small"
+        @update:model-value="applyYear"
+      />
+      <v-text-field v-model="filters.startDate" type="date" label="Fecha de llegada (ETA) desde" density="compact" hide-details clearable class="dx-filter-date" @update:model-value="onDateEdited" />
+      <v-text-field v-model="filters.endDate" type="date" label="Fecha de llegada (ETA) hasta" density="compact" hide-details clearable class="dx-filter-date" @update:model-value="onDateEdited" />
       <v-btn-toggle v-model="preset" density="compact" variant="outlined" divided color="primary" @update:model-value="applyPreset">
         <v-btn value="month" size="small">Este mes</v-btn>
         <v-btn value="90" size="small">90 días</v-btn>
@@ -84,7 +95,7 @@
             <dt>Falta por cobrar</dt>
             <dd>Monto de demoras menos lo que el cliente ya pagó.</dd>
             <dt>Falta pagar a la naviera</dt>
-            <dd>Lo que TM debe a la naviera por esas demoras. Solo disponible en TM2.</dd>
+            <dd>Lo que TM debe a la naviera por esas demoras (factura de la naviera menos lo ya pagado). En TM1 el pago se captura por referencia y se reparte entre sus contenedores según el costo de cada uno.</dd>
             <dt>TM1 / TM2</dt>
             <dd>TM1 es el sistema anterior y TM2 el actual. El reporte suma los dos.</dd>
           </dl>
@@ -145,6 +156,15 @@
         </div>
         <v-divider />
         <v-card-text class="dx-modal-body">
+          <v-tabs v-if="detailChart" v-model="detail.tab" density="compact" color="primary" class="mb-3">
+            <v-tab value="chart" prepend-icon="mdi-chart-bar">Gráfica ampliada</v-tab>
+            <v-tab value="rows" prepend-icon="mdi-table">Contenedores ({{ detail.loading ? '…' : formatInt(detail.rows.length) }})</v-tab>
+          </v-tabs>
+          <div v-if="detailChart && detail.tab === 'chart'" class="dx-modal-chart">
+            <client-only>
+              <apexchart :type="detailChart.type" height="100%" :options="detailChartOptions" :series="detailChart.series" />
+            </client-only>
+          </div>
           <div class="dx-source">
             <div class="dx-source-title"><v-icon size="16" class="mr-1">mdi-database-search-outline</v-icon>¿De dónde sale este dato?</div>
             <ul>
@@ -152,8 +172,8 @@
             </ul>
           </div>
 
-          <div v-if="detail.loading" class="d-flex justify-center pa-8"><v-progress-circular indeterminate color="primary" /></div>
-          <template v-else>
+          <div v-if="detail.loading && (!detailChart || detail.tab === 'rows')" class="d-flex justify-center pa-8"><v-progress-circular indeterminate color="primary" /></div>
+          <template v-else-if="!detailChart || detail.tab === 'rows'">
             <div class="dx-modal-totals">
               <div v-for="t in detailTotals" :key="t.label">
                 <div class="dx-kpi-label">{{ t.label }}</div>
@@ -173,7 +193,7 @@
               <template #item.total="{ value }">{{ money(value) }}</template>
               <template #item.paid="{ value }">{{ money(value) }}</template>
               <template #item.outstanding="{ value }"><b :class="value > 0 ? 'text-error' : 'text-success'">{{ money(value) }}</b></template>
-              <template #item.line_pending="{ item }">{{ item.system === 'TM1' ? 'Sin dato' : money(item.line_pending) }}</template>
+              <template #item.line_pending="{ item }">{{ item.line_status === 'Sin dato (TM1)' ? 'Sin dato' : money(item.line_pending) }}</template>
               <template #item.collection_status="{ value }">{{ statusLabel(value) }}</template>
               <template #item.days="{ item }">
                 <v-chip size="x-small" :color="bucketColor(item.bucket_label)" variant="tonal">{{ item.days }} días</v-chip>
@@ -222,7 +242,30 @@ const error = ref('')
 const pad = (n: number) => String(n).padStart(2, '0')
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
+const year = ref<number | null>(null)
+const yearOptions = computed(() => {
+  const current = new Date().getFullYear()
+  return Array.from({ length: current - 2021 }, (_, i) => current - i)
+})
+// Un año completo de fechas de llegada (ETA); el reporte solo cuenta lo que ya llegó, así que el año en curso llega hasta ayer.
+const applyYear = (value: number | null) => {
+  preset.value = null
+  if (value) {
+    filters.value.startDate = `${value}-01-01`
+    filters.value.endDate = `${value}-12-31`
+    load()
+  } else {
+    applyPreset('all')
+  }
+}
+// Al editar las fechas a mano, el año y el atajo elegidos dejan de describir el periodo.
+const onDateEdited = () => {
+  year.value = null
+  preset.value = null
+}
+
 const applyPreset = (value: string | null) => {
+  if (value) year.value = null
   const today = new Date()
   filters.value.endDate = value && value !== 'all' ? iso(today) : null
   if (value === 'month') filters.value.startDate = iso(new Date(today.getFullYear(), today.getMonth(), 1))
@@ -311,7 +354,7 @@ const kpis = computed(() => {
     { label: 'Monto de demoras', value: money(t.amount), hint: `Ya calculado, a cobrar a clientes · promedio ${t.avg_days} días` },
     { label: 'Ya cobrado', value: money(t.paid), hint: `${paidPct}% del monto de demoras`, class: 'text-success' },
     { label: 'Falta por cobrar', value: money(t.outstanding), hint: `${money(t.to_invoice)} ni siquiera se han facturado`, class: 'text-error' },
-    { label: 'Falta pagar a la naviera', value: money(t.line_pending), hint: 'Solo TM2 (TM1 no lo registra)', class: 'text-warning' },
+    { label: 'Falta pagar a la naviera', value: money(t.line_pending), hint: 'Facturado por la naviera y aún sin pagar (TM1 y TM2)', class: 'text-warning' },
   ]
 })
 
@@ -449,7 +492,7 @@ const charts = computed(() => {
 // ---- Detalle ----
 const SOURCES: Record<string, string[]> = {
   all: [
-    'Contenedores de importación marítima que ya rebasaron su último día libre y tienen cobro de demora.',
+    'Contenedores de importación marítima que ya rebasaron su último día libre y tienen cobro de demora. Solo referencias con fecha de llegada (ETA/ATA) anterior a hoy.',
     'TM2: módulo de Demoras y detenciones, con cliente asignado. TM1: sistema anterior, leído en vivo.',
     'Días de demora = del último día libre hasta que se devuelve el vacío (si no se ha devuelto, hasta hoy).',
   ],
@@ -476,18 +519,32 @@ const SOURCES: Record<string, string[]> = {
   ],
   systems: [
     'Compara lo que viene de TM1 (sistema anterior) contra TM2 (sistema actual).',
-    'TM1 filtra por la fecha de salida del barco (ETD, o ETA si no hay); TM2 por la fecha de llegada.',
+    'Ambos sistemas filtran por la fecha de llegada (ETA); si TM1 no tiene ETA válida se usa su fecha de salida (ETD).',
+    'Solo cuentan referencias cuya llegada (ATA o ETA) es anterior a hoy.',
   ],
 }
 const SOURCE_FOOTER = 'Importes en USD. El Excel de «Estatus» trae este mismo detalle contenedor por contenedor.'
 
-const detail = reactive<{ open: boolean; loading: boolean; title: string; id: string; rows: any[]; totals: any; search: string }>({
-  open: false, loading: false, title: '', id: 'all', rows: [], totals: null, search: '',
+const detail = reactive<{ open: boolean; loading: boolean; title: string; id: string; rows: any[]; totals: any; search: string; tab: 'chart' | 'rows' }>({
+  open: false, loading: false, title: '', id: 'all', rows: [], totals: null, search: '', tab: 'rows',
+})
+// La gráfica que originó el detalle, para verla ampliada y con herramientas (zoom, descarga) dentro del modal.
+const detailChart = computed(() => charts.value.find(c => c.id === detail.id) ?? null)
+const detailChartOptions = computed(() => {
+  const chart: any = detailChart.value
+  if (!chart) return {}
+  return {
+    ...chart.options,
+    chart: { ...chart.options.chart, events: {}, toolbar: { show: true } },
+    dataLabels: { ...chart.options.dataLabels, style: { ...chart.options.dataLabels?.style, fontSize: '12px' } },
+  }
 })
 const sourceLines = computed(() => [...(SOURCES[detail.id] ?? SOURCES.all!), SOURCE_FOOTER])
 
 const openDetail = async (drill: Drill, title: string, id: string) => {
-  Object.assign(detail, { open: true, loading: true, title, id, rows: [], totals: null, search: '' })
+  // «Ver detalle» (sin filtro de barra) abre primero la gráfica ampliada; una barra o indicador abre sus contenedores.
+  const wantsChart = Object.keys(drill).length === 0 && charts.value.some(c => c.id === id)
+  Object.assign(detail, { open: true, loading: true, title, id, rows: [], totals: null, search: '', tab: wantsChart ? 'chart' : 'rows' })
   try {
     const response: any = await $api.demurrages.reportExecutiveDetail({ query: { ...query(), ...drill } })
     detail.rows = response.rows
@@ -594,6 +651,7 @@ const detailHeaders = [
 .dx-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; }
 .dx-modal-title { font-size: 1.1rem; font-weight: 700; }
 .dx-modal-body { padding: 16px 20px; }
+.dx-modal-chart { height: 420px; margin-bottom: 14px; }
 .dx-source {
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-left: 3px solid rgb(var(--v-theme-primary));

@@ -6,7 +6,7 @@
         <div class="dem-summary-icon"><v-icon color="primary" size="20">mdi-view-dashboard-outline</v-icon></div>
         <div>
           <div class="dem-summary-title">Resumen</div>
-          <div class="dem-summary-subtitle">Contenedores descargados en el periodo</div>
+          <div class="dem-summary-subtitle">Contenedores con fecha de llegada (ETA) en el periodo</div>
         </div>
       </div>
       <v-divider />
@@ -20,7 +20,7 @@
       <div v-if="data.warnings?.length" class="px-4 pb-3 text-caption text-medium-emphasis">
         <div v-for="warning in data.warnings" :key="warning"><v-icon size="14" class="mr-1">mdi-information-outline</v-icon>{{ warning }}</div>
       </div>
-      <div class="px-4 pb-3 text-caption text-medium-emphasis">TM1 (sistema anterior) solo aporta contenedores con demora registrada; su pago a la naviera no se registra.</div>
+      <div class="px-4 pb-3 text-caption text-medium-emphasis">TM1 (sistema anterior) solo aporta contenedores con demora registrada; su pago a la naviera se toma de la factura de demoras de cada referencia. Solo cuentan referencias con llegada (ETA/ATA) anterior a hoy.</div>
     </v-card>
 
     <ReportChartCard
@@ -136,7 +136,7 @@ const charts = computed(() => {
   return [
     buildChart({
       title: 'Descarga y retorno de vacíos',
-      subtitle: 'Contenedores por mes de arribo',
+      subtitle: 'Contenedores por mes de llegada (ETA)',
       icon: 'mdi-truck-check-outline',
       file: 'demoras-retorno-vacios',
       firstColumn: 'Mes de descarga',
@@ -151,7 +151,7 @@ const charts = computed(() => {
     }),
     buildChart({
       title: 'Facturación de demoras',
-      subtitle: 'USD por mes de arribo',
+      subtitle: 'USD por mes de llegada (ETA)',
       icon: 'mdi-cash-multiple',
       file: 'demoras-facturacion',
       firstColumn: 'Mes de descarga',
@@ -166,7 +166,7 @@ const charts = computed(() => {
     }),
     buildChart({
       title: 'Pago a la naviera',
-      subtitle: 'USD por mes de arribo',
+      subtitle: 'USD por mes de llegada (ETA)',
       icon: 'mdi-ferry',
       file: 'demoras-pago-naviera',
       firstColumn: 'Mes de descarga',
@@ -181,7 +181,7 @@ const charts = computed(() => {
     }),
     buildChart({
       title: 'Antigüedad de pendientes',
-      subtitle: 'Contenedores según días transcurridos desde el arribo',
+      subtitle: 'Contenedores según días transcurridos desde la llegada (ETA)',
       icon: 'mdi-timer-sand',
       file: 'demoras-antiguedad',
       firstColumn: 'Antigüedad',
