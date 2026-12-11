@@ -353,7 +353,7 @@ const kpis = computed(() => {
     { label: 'Contenedores con demora', value: formatInt(t.containers), hint: `${formatInt(t.pending_return)} sin devolver el vacío · ${formatInt(t.uncalculated)} aún sin monto calculado` },
     { label: 'Monto de demoras', value: money(t.amount), hint: `Ya calculado, a cobrar a clientes · promedio ${t.avg_days} días` },
     { label: 'Ya cobrado', value: money(t.paid), hint: `${paidPct}% del monto de demoras`, class: 'text-success' },
-    { label: 'Falta por cobrar', value: money(t.outstanding), hint: `${money(t.to_invoice)} ni siquiera se han facturado`, class: 'text-error' },
+    { label: 'Falta por cobrar', value: money(t.outstanding), hint: `${money(t.to_invoice)} aún sin facturar`, class: 'text-error' },
     { label: 'Falta pagar a la naviera', value: money(t.line_pending), hint: 'Facturado por la naviera y aún sin pagar (TM1 y TM2)', class: 'text-warning' },
   ]
 })

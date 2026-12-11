@@ -214,6 +214,7 @@ const payInvoices = async () => {
           invoice_id: charge.invoice_id,
           chargeable_type: charge.chargeable_type,
           chargeable_id: charge.chargeable_id,
+          invoice_charge_id: charge.id,
           charge_id: charge.charge_id,
           amount_to_pay: charge.amount_to_pay || 0,
         })

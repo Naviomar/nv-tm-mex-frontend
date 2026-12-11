@@ -872,8 +872,9 @@ const sendToPay = async () => {
 const getFreightSoa = async () => {
   try {
     // if not freightId, freightGroupId or consigneeId
-    if (!filters.value.freightId && !filters.value.freightGroupId && !filters.value.consigneeId) {
-      snackbar.add({ type: 'error', text: 'Please select a freight forwarder, group, or consignee' })
+    const folioSearch = String(filters.value.folio ?? '').trim() !== ''
+    if (!folioSearch && !filters.value.freightId && !filters.value.freightGroupId && !filters.value.consigneeId) {
+      snackbar.add({ type: 'error', text: 'Please select a freight forwarder, group, or consignee, or search by note folio' })
       return
     }
 

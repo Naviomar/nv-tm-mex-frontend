@@ -525,9 +525,30 @@
             <v-chip v-else-if="n.checked_at" size="x-small" color="green" variant="tonal">Locked</v-chip>
             <v-chip v-if="n.cancelled" size="x-small" color="error">Cancelled</v-chip>
             <v-spacer />
+            <v-btn
+              v-if="canManageNotes && n.checked_at && !n.payment_request_id && !n.cancelled"
+              size="x-small"
+              variant="tonal"
+              color="amber"
+              @click="unlockNote(n)"
+            >
+              <v-icon start size="small">mdi-lock-open-outline</v-icon>Unlock
+            </v-btn>
+            <v-btn
+              v-if="canManageNotes && n.reference_id && !n.payment_request_id && !n.cancelled"
+              size="x-small"
+              variant="tonal"
+              color="primary"
+              @click="openNoteEditor(n)"
+            >
+              <v-icon start size="small">mdi-pencil-outline</v-icon>Edit
+            </v-btn>
             <v-btn size="x-small" variant="tonal" color="blue" @click="viewNote(n.id)">
               <v-icon start size="small">mdi-eye-outline</v-icon>Open note
             </v-btn>
+          </div>
+          <div v-if="canManageNotes && n.checked_at && !n.payment_request_id && !n.cancelled" class="text-xs text-medium-emphasis mt-1">
+            Locked notes must be unlocked before they can be edited.
           </div>
           <div class="text-sm mt-1">
             {{ n.reference_number }} · {{ n.service }} · {{ n.customer }}
@@ -558,6 +579,28 @@
             {{ selectedKeys.includes(detailRow.key) ? 'Remove from the payment' : 'Add to the payment' }}
           </v-btn>
         </div>
+      </div>
+    </v-navigation-drawer>
+
+    <v-navigation-drawer v-model="editorShow" temporary location="right" width="1100">
+      <div v-if="editorTarget" class="pa-4">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="font-bold">Notes of {{ editorTarget.reference_number }} · {{ editorTarget.service }}</div>
+          <v-spacer />
+          <v-btn size="small" color="primary" variant="flat" @click="editorShow = false">Done and re-check the file</v-btn>
+        </div>
+        <v-alert type="info" variant="tonal" density="compact" class="mb-3">
+          Edit or unlock the notes that need correction. When you close this panel the file is matched again and the rows that
+          now agree move to Ready to pay.
+        </v-alert>
+        <FfNotesForm
+          v-if="editorCatalogsReady"
+          :key="`editor-${editorTarget.reference_id}-${editorVersion}`"
+          :referenciaId="editorTarget.reference_id"
+          :serviceType="editorTarget.service.startsWith('Air') ? 'air' : 'sea'"
+          :charges="editorCatalogs.charges"
+          :freights="editorCatalogs.freights"
+        />
       </div>
     </v-navigation-drawer>
 
@@ -615,6 +658,7 @@
 </template>
 <script setup lang="ts">
 const { $api } = useNuxtApp()
+const { hasPermission } = useCheckUser()
 const snackbar = useSnackbar()
 const router = useRouter()
 const loadingStore = useLoadingStore()
@@ -695,6 +739,7 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
 const FLAG_META: Record<string, { label: string; color: string }> = {
   amount_diff: { label: 'Amount differs', color: 'warning' },
   sign_mismatch: { label: 'Type / sign differs', color: 'error' },
+  folio_mismatch: { label: 'Note number differs', color: 'error' },
   sum_of_notes: { label: 'Sum of several notes', color: 'info' },
   duplicate_row: { label: 'Note already used in another row', color: 'warning' },
   in_payment: { label: 'In a payment request', color: 'deep-purple' },
@@ -1068,6 +1113,97 @@ const matchBlockedReason = computed(() => {
 
 // ---- matching --------------------------------------------------------------------------------
 
+/** Unlocking and editing notes follows the SOA module permission (the same one the lock buttons use). */
+const canManageNotes = computed(() => hasPermission('menu-payments-ff-agents-soa'))
+
+const requestMatch = async () => {
+  const rows = parsedRows.value
+  const response = (await $api.ffNotes.matchSoaBulk({
+    forwarder_id: groupId.value ? null : forwarderId.value,
+    freight_group_id: groupId.value,
+    include_missing: includeMissing.value,
+    rows: rows.map((r) => ({ row: r.row, folio: r.folio, mbl: r.mbl, counter: r.counter, amount: r.amount })),
+  })) as any
+  response.rows = response.rows.map((m: any, i: number) => ({
+    ...m,
+    key: i,
+    folio: rows[i].folio,
+    mbl: rows[i].mbl,
+    counter: rows[i].counter,
+  }))
+  return response
+}
+
+/** Matches the file again after notes were edited, keeping the filters, the tab and the rows already selected. */
+const refreshMatch = async () => {
+  try {
+    loadingStore.loading = true
+    result.value = await requestMatch()
+    const selectable = new Set(result.value.rows.filter(isSelectable).map((r: any) => r.key))
+    selectedKeys.value = selectedKeys.value.filter((k) => selectable.has(k))
+    if (detailRow.value) {
+      detailRow.value = result.value.rows.find((r: any) => r.key === detailRow.value.key) ?? null
+    }
+  } catch (e) {
+    console.error(e)
+  } finally {
+    setTimeout(() => loadingStore.stop(), 250)
+  }
+}
+
+const unlockNote = async (n: any) => {
+  if (!window.confirm(`Unlock note #${n.folio}?`)) return
+  try {
+    loadingStore.loading = true
+    await $api.ffNotes.unlockFfNote(String(n.id))
+    snackbar.add({ type: 'success', text: `Note #${n.folio} unlocked` })
+  } catch (e) {
+    console.error(e)
+    loadingStore.stop()
+    return
+  }
+  await refreshMatch()
+}
+
+const editorShow = ref(false)
+const editorTarget = ref<any>(null)
+const editorCatalogs = ref<any>({ charges: [], freights: [] })
+const editorCatalogsReady = ref(false)
+const editorVersion = ref(0)
+
+const loadEditorCatalogs = async (service: string) => {
+  if (service.startsWith('Air')) {
+    return service.endsWith('Import') ? await $api.airImport.getFormCatalogs() : await $api.airExport.getFormCatalogs()
+  }
+  return service.endsWith('Import')
+    ? await $api.referencias.getSeaImportFormCatalogs({ query: { consignee_mbl_ids: [] } })
+    : await $api.referenciasExport.getFormCatalogs()
+}
+
+const openNoteEditor = async (n: any) => {
+  try {
+    loadingStore.loading = true
+    editorCatalogsReady.value = false
+    editorCatalogs.value = (await loadEditorCatalogs(n.service)) as any
+    editorTarget.value = n
+    editorVersion.value++
+    editorCatalogsReady.value = true
+    detailShow.value = false
+    editorShow.value = true
+  } catch (e) {
+    console.error(e)
+  } finally {
+    setTimeout(() => loadingStore.stop(), 250)
+  }
+}
+
+watch(editorShow, async (open) => {
+  if (open) return
+  editorCatalogsReady.value = false
+  await refreshMatch()
+  if (detailRow.value) detailShow.value = true
+})
+
 const runMatch = async () => {
   if (parsedRows.value.length > 5000) {
     snackbar.add({ type: 'error', text: 'The file has more than 5,000 rows. Split it and load it in parts.' })
@@ -1075,21 +1211,7 @@ const runMatch = async () => {
   }
   try {
     loadingStore.loading = true
-    const rows = parsedRows.value
-    const response = (await $api.ffNotes.matchSoaBulk({
-      forwarder_id: groupId.value ? null : forwarderId.value,
-      freight_group_id: groupId.value,
-      include_missing: includeMissing.value,
-      rows: rows.map((r, i) => ({ row: r.row, folio: r.folio, mbl: r.mbl, counter: r.counter, amount: r.amount })),
-    })) as any
-
-    response.rows = response.rows.map((m: any, i: number) => ({
-      ...m,
-      key: i,
-      folio: rows[i].folio,
-      mbl: rows[i].mbl,
-      counter: rows[i].counter,
-    }))
+    const response = await requestMatch()
     result.value = response
     statusFilter.value = null
     flagFilter.value = null
@@ -1163,7 +1285,7 @@ watch([statusFilter, flagFilter, currencyFilter, search, tab], () => (page.value
 const normFolio = (v: string) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const sameFolio = (a: string, b: string) => normFolio(a) === normFolio(b)
 
-const BLOCKING = ['amount_diff', 'sign_mismatch', 'duplicate_row', 'cancelled', 'in_payment', 'missing_attachment']
+const BLOCKING = ['amount_diff', 'sign_mismatch', 'folio_mismatch', 'duplicate_row', 'cancelled', 'in_payment', 'missing_attachment']
 
 /** ready = can go to the payment as is; review = has a note but something needs a look; pending = no note to pay */
 const rowCategory = (r: any): 'ready' | 'review' | 'pending' => {
@@ -1203,6 +1325,8 @@ const flagDetail = (r: any, f: string): string => {
       return `The agent charges ${money(r.agent_amount)} and the system expects ${money(r.system_amount)} (difference ${money(r.difference)}).`
     case 'sign_mismatch':
       return `The agent amount (${money(r.agent_amount)}) has the opposite sign of what the system expects (${money(r.system_amount)}). Check the note type and direction.`
+    case 'folio_mismatch':
+      return `The file says note ${r.folio}, but the row matched ${folios(r.notes)} by ${r.matched_by === 'reference' ? 'TM reference' : 'master'}. Confirm it is the right note.`
     case 'sum_of_notes':
       return `${r.notes.length} notes add up to the agent's amount: ${folios(r.notes)}.`
     case 'duplicate_row':
