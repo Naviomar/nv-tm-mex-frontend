@@ -837,22 +837,29 @@ const sendToPay = async () => {
   }
   try {
     loadingStore.loading = true
-    const getFfType = () => {
-      if (filters.value.consigneeId) return 'consignee'
-      if (filters.value.freightId) return 'ff_agent'
-      return 'ff_group'
+    const checkedNotes = creditNotes.value.filter((note: any) => note.checked)
+    let ffType: string
+    let ffId: any
+    if (filters.value.consigneeId) {
+      ffType = 'consignee'
+      ffId = filters.value.consigneeId
+    } else if (filters.value.freightId || filters.value.freightGroupId) {
+      ffType = filters.value.freightId ? 'ff_agent' : 'ff_group'
+      ffId = filters.value.freightId || filters.value.freightGroupId
+    } else {
+      // Searched by folio only: the agent is the one of the notes being paid
+      const forwarderIds = new Set(checkedNotes.map((note: any) => note.forwarder_id))
+      if (forwarderIds.size !== 1) {
+        snackbar.add({ type: 'error', text: 'The selected notes belong to different freight forwarders. Pay them separately.' })
+        return
+      }
+      ffType = 'ff_agent'
+      ffId = checkedNotes[0].forwarder_id
     }
     let body = {
-      notes: creditNotes.value
-        .filter((note: any) => note.checked)
-        .map((note: any) => {
-          return {
-            id: note.id,
-            notes: note.notes,
-          }
-        }),
-      ff_type: getFfType(),
-      ff_id: filters.value.consigneeId || filters.value.freightId || filters.value.freightGroupId,
+      notes: checkedNotes.map((note: any) => ({ id: note.id, notes: note.notes })),
+      ff_type: ffType,
+      ff_id: ffId,
     }
 
     const response = await $api.ffNotes.generatePayment(body)
@@ -872,9 +879,8 @@ const sendToPay = async () => {
 const getFreightSoa = async () => {
   try {
     // if not freightId, freightGroupId or consigneeId
-    const folioSearch = String(filters.value.folio ?? '').trim() !== ''
-    if (!folioSearch && !filters.value.freightId && !filters.value.freightGroupId && !filters.value.consigneeId) {
-      snackbar.add({ type: 'error', text: 'Please select a freight forwarder, group, or consignee, or search by note folio' })
+    if (!filters.value.freightId && !filters.value.freightGroupId && !filters.value.consigneeId) {
+      snackbar.add({ type: 'error', text: 'Please select a freight forwarder, group, or consignee' })
       return
     }
 

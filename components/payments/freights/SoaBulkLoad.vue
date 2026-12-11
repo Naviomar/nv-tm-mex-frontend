@@ -342,6 +342,9 @@
                   {{ formatToCurrency(Math.abs(selectedAgentBalance)) }}
                 </span>
               </span>
+              <v-btn color="lime" size="small" variant="outlined" @click="exportSelected">
+                <v-icon start size="small">mdi-file-excel-outline</v-icon>Excel of selected
+              </v-btn>
               <v-btn color="green" size="small" variant="elevated" :disabled="!canRequestPayment" @click="confirmDialog = true">
                 Lock and request payment
               </v-btn>
@@ -372,6 +375,7 @@
                     <th class="text-right">Agent amount</th>
                     <th class="text-right">System amount</th>
                     <th class="text-right">Difference</th>
+                    <th>Observations</th>
                     <th>Warnings</th>
                     <th />
                   </tr>
@@ -415,6 +419,15 @@
                     <td class="text-right">{{ r.system_amount === null ? '' : formatToCurrency(r.system_amount) }}</td>
                     <td class="text-right" :class="r.difference ? 'text-error' : ''">
                       {{ r.difference === null || r.difference === 0 ? '' : formatToCurrency(r.difference) }}
+                    </td>
+                    <td class="min-w-[220px]" @click.stop>
+                      <v-text-field
+                        :model-value="obsOf(r)"
+                        density="compact"
+                        hide-details
+                        placeholder="Observations"
+                        @update:model-value="setObs(r, $event)"
+                      />
                     </td>
                     <td class="whitespace-normal!">
                       <v-chip
@@ -516,6 +529,16 @@
           Notes in the system · expected {{ detailRow.system_amount === null ? '—' : formatToCurrency(detailRow.system_amount) }}
           <template v-if="detailRow.difference"> · difference {{ formatToCurrency(detailRow.difference) }}</template>
         </div>
+        <v-textarea
+          :model-value="obsOf(detailRow)"
+          label="Observations"
+          rows="2"
+          auto-grow
+          density="compact"
+          hide-details
+          class="mb-3"
+          @update:model-value="setObs(detailRow, $event)"
+        />
         <div v-for="n in detailRow.notes" :key="`dn-${n.id}`" class="tm-panel pa-3 mb-2">
           <div class="flex items-center gap-2">
             <b>#{{ n.folio }}</b>
@@ -714,6 +737,13 @@ const search = ref('')
 const page = ref(1)
 const PAGE_SIZE = 100
 const selectedKeys = ref<number[]>([])
+/** Observations typed per file row; they default to what the system notes already say. */
+const observations = ref<Record<number, string>>({})
+const obsOf = (r: any): string =>
+  observations.value[r.key] ?? r.notes.map((n: any) => n.notes).filter(Boolean).join(' | ')
+const setObs = (r: any, value: string | null) => {
+  observations.value[r.key] = value ?? ''
+}
 const tab = ref<'ready' | 'review' | 'pending' | 'all'>('all')
 const detailShow = ref(false)
 const detailRow = ref<any>(null)
@@ -1213,6 +1243,7 @@ const runMatch = async () => {
     loadingStore.loading = true
     const response = await requestMatch()
     result.value = response
+    observations.value = {}
     statusFilter.value = null
     flagFilter.value = null
     currencyFilter.value = null
@@ -1411,6 +1442,14 @@ const confirmAndRequest = async () => {
   await requestPayment()
 }
 
+/** The observation of the selected row a note belongs to (null keeps the note without remarks). */
+const noteObservation = (noteId: number): string | null => {
+  const row = (result.value?.rows ?? []).find(
+    (r: any) => selectedKeys.value.includes(r.key) && r.notes.some((n: any) => n.id === noteId)
+  )
+  return (row ? obsOf(row).trim() : '') || null
+}
+
 const requestPayment = async () => {
   const notes = selectedNotes.value
   try {
@@ -1421,7 +1460,7 @@ const requestPayment = async () => {
       await $api.ffNotes.updateLockingStatus({ ff_notes: toLock, type: 'lock' })
     }
     const response = (await $api.ffNotes.generatePayment({
-      notes: notes.map((n) => ({ id: n.id, notes: null })),
+      notes: notes.map((n) => ({ id: n.id, notes: noteObservation(n.id) })),
       ff_type: groupId.value ? 'ff_group' : 'ff_agent',
       ff_id: groupId.value || forwarderId.value,
     })) as any
@@ -1436,6 +1475,35 @@ const requestPayment = async () => {
 
 const viewNote = (id: number) => {
   noteViewDialog.value = { show: true, noteId: id }
+}
+
+/** Excel with the rows ticked for payment, observations included; it can be generated before requesting the payment. */
+const exportSelected = async () => {
+  const rows = result.value.rows.filter((r: any) => selectedKeys.value.includes(r.key))
+  if (!rows.length) {
+    snackbar.add({ type: 'info', text: 'No rows selected' })
+    return
+  }
+  XLSX = XLSX ?? (await import('xlsx'))
+  const data = rows.map((r: any) => ({
+    Row: r.row,
+    'Agent folio': r.folio,
+    'System notes': r.notes.map((n: any) => `#${n.folio}`).join(', '),
+    Reference: [...new Set(r.notes.map((n: any) => n.reference_number).filter(Boolean))].join(', '),
+    Customer: [...new Set(r.notes.map((n: any) => n.customer).filter(Boolean))].join(', '),
+    Master: r.mbl,
+    Type: r.notes.map((n: any) => `${n.inbound ? 'From agent' : 'From TM'} / ${n.type === 'C' ? 'Credit' : 'Debit'}`).join(', '),
+    Currency: rowCurrencies(r).join(' / '),
+    'Agent amount': r.agent_amount,
+    'System amount': r.system_amount,
+    Difference: r.difference,
+    Warnings: r.flags.map((f: string) => flagMeta(f).label).join(', '),
+    Observations: obsOf(r),
+  }))
+  const ws = XLSX.utils.json_to_sheet(data)
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, ws, 'Selected notes')
+  XLSX.writeFile(wb, 'soa-bulk-load-selected.xlsx')
 }
 
 const exportAttention = async () => {
