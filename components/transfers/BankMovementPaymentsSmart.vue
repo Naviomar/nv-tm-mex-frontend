@@ -172,7 +172,7 @@
                         {{ formatToCurrency(parseFloat(getLinkedInvoiceCharge(payment).amount) + parseFloat(getLinkedInvoiceCharge(payment).amount_iva) || 0) }}
                       </template>
                       <template v-else-if="!payment.chargeable_type?.includes('Payable')">
-                        {{ formatToCurrency(payment.chargeable?.amount + payment.chargeable?.amount_iva || 0) }}
+                        {{ formatToCurrency((Number(payment.chargeable?.amount) + Number(payment.chargeable?.amount_iva)) || 0) }}
                       </template>
                       <template v-else>—</template>
                     </td>

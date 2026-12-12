@@ -384,7 +384,7 @@
                   <tr v-for="r in pageRows" :key="`r-${r.key}`" :class="rowClass(r)" class="cursor-pointer" @click="openDetail(r)">
                     <td @click.stop>
                       <v-checkbox
-                        v-if="isSelectable(r)"
+                        v-if="isCheckable(r)"
                         v-model="selectedKeys"
                         :value="r.key"
                         density="compact"
@@ -592,7 +592,7 @@
           </div>
         </div>
 
-        <div v-if="isSelectable(detailRow)" class="mt-3">
+        <div v-if="isCheckable(detailRow)" class="mt-3">
           <v-btn
             block
             :color="selectedKeys.includes(detailRow.key) ? undefined : 'primary'"
@@ -640,7 +640,7 @@
               <span class="text-medium-emphasis"> ({{ selectedNotes.filter((n) => n.checked_at).length }} already locked)</span>
             </div>
             <div class="text-medium-emphasis">Rows of the file</div>
-            <div class="text-right">{{ selectedKeys.length }}</div>
+            <div class="text-right">{{ selectedRowsWithNotes }}</div>
             <div class="text-medium-emphasis">Agent</div>
             <div class="text-right">{{ groupId ? 'Group' : forwarderName(forwarderId) }}</div>
             <div class="text-medium-emphasis">{{ selectedAgentBalance >= 0 ? 'Due to F.F. agent' : 'Due to TM' }}</div>
@@ -1169,7 +1169,7 @@ const refreshMatch = async () => {
   try {
     loadingStore.loading = true
     result.value = await requestMatch()
-    const selectable = new Set(result.value.rows.filter(isSelectable).map((r: any) => r.key))
+    const selectable = new Set(result.value.rows.filter(isCheckable).map((r: any) => r.key))
     selectedKeys.value = selectedKeys.value.filter((k) => selectable.has(k))
     if (detailRow.value) {
       detailRow.value = result.value.rows.find((r: any) => r.key === detailRow.value.key) ?? null
@@ -1394,6 +1394,8 @@ const rowClass = (r: any) => ({
 // ---- selection and payment -------------------------------------------------------------------
 
 const isSelectable = (r: any) => r.notes.length > 0 && r.notes.every((n: any) => n.eligible)
+/** Rows without a note in the system can be ticked too so they go in the Excel for the agent; they never enter a payment request. */
+const isCheckable = (r: any) => r.notes.length === 0 || isSelectable(r)
 
 const BLOCKING_FLAGS = BLOCKING
 const selectClean = () => {
@@ -1402,7 +1404,7 @@ const selectClean = () => {
     .map((r: any) => r.key)
 }
 
-const selectableVisible = computed(() => filteredRows.value.filter(isSelectable).map((r: any) => r.key))
+const selectableVisible = computed(() => filteredRows.value.filter(isCheckable).map((r: any) => r.key))
 const allVisibleSelected = computed(
   () => selectableVisible.value.length > 0 && selectableVisible.value.every((k: number) => selectedKeys.value.includes(k))
 )
@@ -1422,6 +1424,10 @@ const selectedNotes = computed(() => {
   }
   return [...byId.values()]
 })
+
+const selectedRowsWithNotes = computed(
+  () => (result.value?.rows ?? []).filter((r: any) => selectedKeys.value.includes(r.key) && r.notes.length).length
+)
 
 const selectedAgentBalance = computed(() =>
   Math.round(selectedNotes.value.reduce((acc, n) => acc + n.expected_agent_amount, 0) * 100) / 100
@@ -1477,33 +1483,68 @@ const viewNote = (id: number) => {
   noteViewDialog.value = { show: true, noteId: id }
 }
 
-/** Excel with the rows ticked for payment, observations included; it can be generated before requesting the payment. */
+/** Writes the typed observations into the notes themselves (the same remarks field the D/C notes already have). */
+const saveObservations = async (rows: any[]) => {
+  for (const r of rows) {
+    const text = obsOf(r).trim()
+    for (const n of r.notes) {
+      if ((n.notes ?? '') === text) continue
+      await $api.ffNotes.updateFfNoteNotes(String(n.id), { notes: text || null })
+      n.notes = text || null
+    }
+  }
+}
+
+/**
+ * Excel for the agent with the rows ticked for payment; it can be generated before requesting the payment.
+ * Only what the agent cares about (no customers, warnings or internal checks), with the balance at the end.
+ */
 const exportSelected = async () => {
   const rows = result.value.rows.filter((r: any) => selectedKeys.value.includes(r.key))
   if (!rows.length) {
     snackbar.add({ type: 'info', text: 'No rows selected' })
     return
   }
-  XLSX = XLSX ?? (await import('xlsx'))
-  const data = rows.map((r: any) => ({
-    Row: r.row,
-    'Agent folio': r.folio,
-    'System notes': r.notes.map((n: any) => `#${n.folio}`).join(', '),
-    Reference: [...new Set(r.notes.map((n: any) => n.reference_number).filter(Boolean))].join(', '),
-    Customer: [...new Set(r.notes.map((n: any) => n.customer).filter(Boolean))].join(', '),
-    Master: r.mbl,
-    Type: r.notes.map((n: any) => `${n.inbound ? 'From agent' : 'From TM'} / ${n.type === 'C' ? 'Credit' : 'Debit'}`).join(', '),
-    Currency: rowCurrencies(r).join(' / '),
-    'Agent amount': r.agent_amount,
-    'System amount': r.system_amount,
-    Difference: r.difference,
-    Warnings: r.flags.map((f: string) => flagMeta(f).label).join(', '),
-    Observations: obsOf(r),
-  }))
-  const ws = XLSX.utils.json_to_sheet(data)
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, 'Selected notes')
-  XLSX.writeFile(wb, 'soa-bulk-load-selected.xlsx')
+  try {
+    loadingStore.loading = true
+    await saveObservations(rows)
+    XLSX = XLSX ?? (await import('xlsx'))
+    const data: any[] = rows.flatMap((r: any) =>
+      (r.notes.length ? r.notes : [null]).map((n: any) => (n === null ? {
+        Note: r.folio,
+        'Reference #': '',
+        'BL Master': r.mbl ?? '',
+        Type: '',
+        Currency: '',
+        Amount: r.agent_amount,
+        Observations: obsOf(r),
+      } : {
+        Note: n.note_folio || n.folio,
+        'Reference #': n.reference_number ?? '',
+        'BL Master': n.master ?? '',
+        Type: `${n.inbound ? 'From agent' : 'From TM'} / ${n.type === 'C' ? 'Credit' : 'Debit'}`,
+        Currency: n.currency ?? '',
+        Amount: n.amount,
+        Observations: obsOf(r),
+      }))
+    )
+    const balance =
+      Math.round(rows.flatMap((r: any) => r.notes).reduce((acc: number, n: any) => acc + n.expected_agent_amount, 0) * 100) / 100
+    data.push({})
+    data.push({
+      Note: balance >= 0 ? 'Balance due to F.F. agent' : 'Balance due to TM',
+      Currency: [...new Set(data.map((d) => d.Currency).filter(Boolean))].join(' / '),
+      Amount: Math.abs(balance),
+    })
+    const ws = XLSX.utils.json_to_sheet(data)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Notes')
+    XLSX.writeFile(wb, 'soa-notes.xlsx')
+  } catch (e) {
+    console.error(e)
+  } finally {
+    setTimeout(() => loadingStore.stop(), 250)
+  }
 }
 
 const exportAttention = async () => {

@@ -108,6 +108,7 @@ import SpecialCasesModule from '~/repository/modules/reports/specialCases'
 import RebateModule from '~/repository/modules/rebate'
 import DemurrageDetentionModule from '~/repository/modules/reports/demurrageDetention'
 import SupplierPayablesModule from '~/repository/modules/reports/supplierPayables'
+import AnalyticsExplorerModule from '~/repository/modules/reports/analyticsExplorer'
 import UserDataRestrictionsModule from '~/repository/modules/userDataRestrictions'
 import UserMailNotificationsModule from '~/repository/modules/userMailNotifications'
 import ViewAsModule from '~/repository/modules/viewAs'
@@ -127,6 +128,7 @@ interface IApiInstance {
   rebate: RebateModule
   demurrageDetention: DemurrageDetentionModule
   supplierPayables: SupplierPayablesModule
+  analyticsExplorer: AnalyticsExplorerModule
   authRequestTypes: AuthRequestTypesModule
   auth: AuthModule
   users: UsersModule
@@ -246,6 +248,7 @@ export function useApiFactory() {
     rebate: new RebateModule(client),
     demurrageDetention: new DemurrageDetentionModule(client),
     supplierPayables: new SupplierPayablesModule(client),
+    analyticsExplorer: new AnalyticsExplorerModule(client),
     auth: new AuthModule(client),
     users: new UsersModule(client),
     uiPreferences: new UiPreferencesModule(client),
