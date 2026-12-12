@@ -24,6 +24,12 @@
 
       <!-- Constructor -->
       <v-card class="tm-panel pa-4" elevation="0">
+        <div class="d-flex flex-wrap align-center ga-3 mb-3">
+          <span class="text-caption text-medium-emphasis">Servicio</span>
+          <v-btn-toggle v-model="ui.service" mandatory density="comfortable" variant="outlined" divided color="primary">
+            <v-btn v-for="svc in catalog.services" :key="svc.key" :value="svc.key" size="small" class="text-none">{{ svc.label }}</v-btn>
+          </v-btn-toggle>
+        </div>
         <v-row dense>
           <v-col cols="12" md="4">
             <v-select
@@ -246,6 +252,8 @@
             :headers="detailHeaders" :items="detail.items" :items-length="detail.total" :loading="loadingDetail" :items-per-page="detail.per_page"
             density="compact" @update:options="(o: any) => loadDetail(o.page, o.itemsPerPage)"
           >
+            <template #item.service="{ item }">{{ item.service === 'air' ? 'Aéreo' : 'Marítimo' }}</template>
+            <template #item.chargeable_weight_kg="{ item }">{{ item.chargeable_weight_kg === null ? '—' : fmt(Number(item.chargeable_weight_kg), 'decimal') }}</template>
             <template #item.direction="{ item }">{{ item.direction === 'import' ? 'Import' : 'Export' }}</template>
             <template #item.source="{ item }">{{ String(item.source).toUpperCase() }}</template>
             <template #item.eta_date="{ item }">{{ item.eta_date || '—' }}</template>
@@ -283,6 +291,7 @@ const running = ref(false)
 const exporting = ref(false)
 
 const ui = reactive({
+  service: 'sea' as string,
   rows: ['customer'] as string[],
   columns: ['year'] as string[],
   measures: ['references', 'containers', 'teus'] as string[],
@@ -365,6 +374,7 @@ const addFilter = (field: string) => {
 
 // ---- consulta
 const buildSpec = () => ({
+  service: ui.service,
   rows: ui.rows,
   columns: ui.columns,
   measures: ui.measures,
@@ -414,6 +424,7 @@ const exportExcel = async () => {
 // ---- plantillas
 const applyTemplate = (t: any) => {
   const spec = t.spec
+  ui.service = spec.service ?? 'sea'
   ui.rows = [...(spec.rows ?? [])]
   ui.columns = [...(spec.columns ?? [])]
   ui.measures = [...(spec.measures ?? [])]
@@ -431,8 +442,9 @@ const applyTemplate = (t: any) => {
 const prefs = useUiPreference('analytics-explorer:saved')
 const saved = ref<{ name: string; state: any }[]>([])
 const saveName = ref('')
-const currentState = () => JSON.parse(JSON.stringify({ rows: ui.rows, columns: ui.columns, measures: ui.measures, filters: ui.filters, period: ui.period, order_by: ui.order_by, limit: ui.limit, calculations: ui.calculations, calc_measure: ui.calc_measure }))
+const currentState = () => JSON.parse(JSON.stringify({ service: ui.service, rows: ui.rows, columns: ui.columns, measures: ui.measures, filters: ui.filters, period: ui.period, order_by: ui.order_by, limit: ui.limit, calculations: ui.calculations, calc_measure: ui.calc_measure }))
 const applyState = (state: any) => {
+  ui.service = state.service ?? 'sea'
   ui.rows = state.rows ?? []
   ui.columns = state.columns ?? []
   ui.measures = state.measures ?? []
@@ -476,6 +488,7 @@ const fmt = (value: any, format: string) => {
 }
 const formatStamp = (value: string) => new Date(value.replace(' ', 'T') + (value.includes('Z') ? '' : 'Z')).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City' })
 const valueLabel = (dim: string, value: string) => {
+  if (dim === 'service') return value === 'sea' ? 'Marítimo' : value === 'air' ? 'Aéreo' : value
   if (dim === 'direction') return value === 'import' ? 'Import' : value === 'export' ? 'Export' : value
   if (dim === 'source') return value === 'tm1' ? 'TM1 (histórico)' : value === 'tm2' ? 'TM2' : value
   return value
@@ -517,7 +530,7 @@ const openFinding = (finding: any) => {
 }
 
 // ---- cobertura (avisa cuando el corte usa un dato poco capturado)
-const COVERAGE_LABELS: Record<string, string> = { origin: 'país de origen', pol: 'puerto de carga', pod: 'puerto de descarga', destination: 'destino final' }
+const COVERAGE_LABELS: Record<string, string> = { origin: 'país de origen', pol: 'puerto o aeropuerto de salida', pod: 'puerto o aeropuerto de llegada', destination: 'destino final' }
 const coverageNotes = computed(() => {
   if (!result.value) return []
   const spec = result.value.spec
@@ -529,6 +542,13 @@ const coverageNotes = computed(() => {
   for (const d of [...spec.rows, ...spec.columns]) (map[d] ?? []).forEach((k) => used.add(k))
   for (const f of spec.filters) (map[f.field] ?? []).forEach((k) => used.add(k))
   const notes: { key: string; text: string }[] = []
+
+  // Dinero: el aéreo de TM1 no tiene fórmula de profit validada, así que no entra en venta, costo ni profit.
+  const money = result.value.coverage.money
+  const moneyKeys = (catalog.value?.measures ?? []).filter((m: any) => m.money).map((m: any) => m.key)
+  if (money?.total && money.covered < money.total && spec.measures.some((m: string) => moneyKeys.includes(m))) {
+    notes.push({ key: 'money', text: `Venta, costo y profit solo incluyen ${money.covered} de ${money.total} referencias del resultado: el aéreo de TM1 no tiene profit validado, por eso el dinero aéreo es solo de TM2.` })
+  }
   used.forEach((key) => {
     const c = result.value.coverage[key]
     if (!c?.total) return
@@ -603,9 +623,10 @@ const detailTitle = ref('')
 const detailHasMoney = computed(() => detail.items.length > 0 && 'profit_usd' in detail.items[0])
 const detailHeaders = computed(() => {
   const headers: any[] = [
-    { title: 'Referencia', key: 'reference' }, { title: 'Sistema', key: 'source' }, { title: 'Módulo', key: 'direction' },
+    { title: 'Referencia', key: 'reference' }, ...(result.value?.spec?.service === 'all' ? [{ title: 'Servicio', key: 'service' }] : []), { title: 'Sistema', key: 'source' }, { title: 'Módulo', key: 'direction' },
     { title: 'Cliente', key: 'customer_name' }, { title: 'Línea', key: 'line_name' }, { title: 'ETA', key: 'eta_date' },
-    { title: 'Ruta', key: 'route', sortable: false }, { title: 'Cont.', key: 'containers', align: 'end' }, { title: 'TEUs', key: 'teus', align: 'end' },
+    { title: 'Ruta', key: 'route', sortable: false },
+    ...(result.value?.spec?.service === 'air' ? [{ title: 'Peso cobrable (kg)', key: 'chargeable_weight_kg', align: 'end' }] : [{ title: 'Cont.', key: 'containers', align: 'end' }, { title: 'TEUs', key: 'teus', align: 'end' }]),
   ]
   if (detailHasMoney.value) headers.push({ title: 'Profit USD', key: 'profit_usd', align: 'end' })
   return headers.map((h) => ({ sortable: false, ...h }))
