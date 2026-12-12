@@ -244,6 +244,13 @@ export const REPORT_DEPARTMENTS: ReportDept[] = [
         component: 'SpecialCasesReport',
         permission: 'reports-special-cases-view',
       },
+      {
+        key: 'analytics-explorer',
+        title: 'Explorador de carga y profit',
+        icon: 'mdi-chart-box-outline',
+        component: 'AnalyticsExplorerReport',
+        permission: 'reports-management-explorer-view',
+      },
     ],
   },
 ]

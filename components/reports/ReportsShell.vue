@@ -75,6 +75,7 @@ import {
   ExecutiveArrapReport,
   ReleaseReportsReport,
   SpecialCasesReport,
+  AnalyticsExplorerReport,
   DemurrageDetentionReport,
   SupplierPayablesReport,
 } from '#components'
@@ -117,12 +118,20 @@ const componentMap: Record<string, any> = {
   ExecutiveArrapReport,
   ReleaseReportsReport,
   SpecialCasesReport,
+  AnalyticsExplorerReport,
   DemurrageDetentionReport,
   SupplierPayablesReport,
 }
 
-const activeDeptKey = ref<string>(departments.value[0]?.key ?? '')
-const activeReportKey = ref<string>(departments.value[0]?.reports[0]?.key ?? '')
+// Un enlace compartido (?dept=…&report=…) abre directo ese reporte, si el usuario tiene permiso.
+const route = useRoute()
+const linkedDept = departments.value.find((d) => d.key === route.query.dept)
+const linkedReport = linkedDept ? visibleReportsForDept(linkedDept).find((r) => r.key === route.query.report) : null
+
+const activeDeptKey = ref<string>(linkedDept?.key ?? departments.value[0]?.key ?? '')
+const activeReportKey = ref<string>(
+  linkedReport?.key ?? (linkedDept ? visibleReportsForDept(linkedDept)[0]?.key : departments.value[0]?.reports[0]?.key) ?? '',
+)
 
 const activeDept = computed(() => departments.value.find((d) => d.key === activeDeptKey.value) ?? null)
 const activeReport = computed(
