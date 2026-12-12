@@ -384,7 +384,7 @@
                   <tr v-for="r in pageRows" :key="`r-${r.key}`" :class="rowClass(r)" class="cursor-pointer" @click="openDetail(r)">
                     <td @click.stop>
                       <v-checkbox
-                        v-if="isSelectable(r)"
+                        v-if="isCheckable(r)"
                         v-model="selectedKeys"
                         :value="r.key"
                         density="compact"
@@ -592,7 +592,7 @@
           </div>
         </div>
 
-        <div v-if="isSelectable(detailRow)" class="mt-3">
+        <div v-if="isCheckable(detailRow)" class="mt-3">
           <v-btn
             block
             :color="selectedKeys.includes(detailRow.key) ? undefined : 'primary'"
@@ -640,7 +640,7 @@
               <span class="text-medium-emphasis"> ({{ selectedNotes.filter((n) => n.checked_at).length }} already locked)</span>
             </div>
             <div class="text-medium-emphasis">Rows of the file</div>
-            <div class="text-right">{{ selectedKeys.length }}</div>
+            <div class="text-right">{{ selectedRowsWithNotes }}</div>
             <div class="text-medium-emphasis">Agent</div>
             <div class="text-right">{{ groupId ? 'Group' : forwarderName(forwarderId) }}</div>
             <div class="text-medium-emphasis">{{ selectedAgentBalance >= 0 ? 'Due to F.F. agent' : 'Due to TM' }}</div>
@@ -1169,7 +1169,7 @@ const refreshMatch = async () => {
   try {
     loadingStore.loading = true
     result.value = await requestMatch()
-    const selectable = new Set(result.value.rows.filter(isSelectable).map((r: any) => r.key))
+    const selectable = new Set(result.value.rows.filter(isCheckable).map((r: any) => r.key))
     selectedKeys.value = selectedKeys.value.filter((k) => selectable.has(k))
     if (detailRow.value) {
       detailRow.value = result.value.rows.find((r: any) => r.key === detailRow.value.key) ?? null
@@ -1394,6 +1394,8 @@ const rowClass = (r: any) => ({
 // ---- selection and payment -------------------------------------------------------------------
 
 const isSelectable = (r: any) => r.notes.length > 0 && r.notes.every((n: any) => n.eligible)
+/** Rows without a note in the system can be ticked too so they go in the Excel for the agent; they never enter a payment request. */
+const isCheckable = (r: any) => r.notes.length === 0 || isSelectable(r)
 
 const BLOCKING_FLAGS = BLOCKING
 const selectClean = () => {
@@ -1402,7 +1404,7 @@ const selectClean = () => {
     .map((r: any) => r.key)
 }
 
-const selectableVisible = computed(() => filteredRows.value.filter(isSelectable).map((r: any) => r.key))
+const selectableVisible = computed(() => filteredRows.value.filter(isCheckable).map((r: any) => r.key))
 const allVisibleSelected = computed(
   () => selectableVisible.value.length > 0 && selectableVisible.value.every((k: number) => selectedKeys.value.includes(k))
 )
@@ -1422,6 +1424,10 @@ const selectedNotes = computed(() => {
   }
   return [...byId.values()]
 })
+
+const selectedRowsWithNotes = computed(
+  () => (result.value?.rows ?? []).filter((r: any) => selectedKeys.value.includes(r.key) && r.notes.length).length
+)
 
 const selectedAgentBalance = computed(() =>
   Math.round(selectedNotes.value.reduce((acc, n) => acc + n.expected_agent_amount, 0) * 100) / 100
@@ -1504,7 +1510,15 @@ const exportSelected = async () => {
     await saveObservations(rows)
     XLSX = XLSX ?? (await import('xlsx'))
     const data: any[] = rows.flatMap((r: any) =>
-      r.notes.map((n: any) => ({
+      (r.notes.length ? r.notes : [null]).map((n: any) => (n === null ? {
+        Note: r.folio,
+        'Reference #': '',
+        'BL Master': r.mbl ?? '',
+        Type: '',
+        Currency: '',
+        Amount: r.agent_amount,
+        Observations: obsOf(r),
+      } : {
         Note: n.note_folio || n.folio,
         'Reference #': n.reference_number ?? '',
         'BL Master': n.master ?? '',
