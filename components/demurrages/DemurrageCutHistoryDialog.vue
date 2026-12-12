@@ -38,7 +38,7 @@
                 <div class="d-flex flex-wrap ga-1 mt-2">
                   <v-chip v-for="c in batch.containers" :key="c.reference_container_id" size="x-small" variant="outlined">
                     {{ c.container_number }} · {{ c.is_parcial ? 'Parcial' : 'Total' }} ·
-                    {{ formatToCurrency(c.amount + c.amount_iva) }}
+                    {{ formatToCurrency((Number(c.amount) + Number(c.amount_iva)) || 0) }}
                   </v-chip>
                 </div>
               </v-card>

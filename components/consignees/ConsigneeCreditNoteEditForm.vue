@@ -222,7 +222,7 @@
                         </v-chip>
                       </td>
                       <td>{{ payment.chargeable?.charge?.name }}</td>
-                      <td>{{ formatToCurrency(payment.chargeable?.amount + payment.chargeable?.amount_iva) }}</td>
+                      <td>{{ formatToCurrency((Number(payment.chargeable?.amount) + Number(payment.chargeable?.amount_iva)) || 0) }}</td>
                       <td>{{ formatToCurrency(payment.amount) }}</td>
                       <td>{{ formatToCurrency(payment.chargeable?.pending_balance) }}</td>
                       <td>
