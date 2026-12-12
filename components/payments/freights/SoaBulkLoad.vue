@@ -1477,33 +1477,60 @@ const viewNote = (id: number) => {
   noteViewDialog.value = { show: true, noteId: id }
 }
 
-/** Excel with the rows ticked for payment, observations included; it can be generated before requesting the payment. */
+/** Writes the typed observations into the notes themselves (the same remarks field the D/C notes already have). */
+const saveObservations = async (rows: any[]) => {
+  for (const r of rows) {
+    const text = obsOf(r).trim()
+    for (const n of r.notes) {
+      if ((n.notes ?? '') === text) continue
+      await $api.ffNotes.updateFfNoteNotes(String(n.id), { notes: text || null })
+      n.notes = text || null
+    }
+  }
+}
+
+/**
+ * Excel for the agent with the rows ticked for payment; it can be generated before requesting the payment.
+ * Only what the agent cares about (no customers, warnings or internal checks), with the balance at the end.
+ */
 const exportSelected = async () => {
   const rows = result.value.rows.filter((r: any) => selectedKeys.value.includes(r.key))
   if (!rows.length) {
     snackbar.add({ type: 'info', text: 'No rows selected' })
     return
   }
-  XLSX = XLSX ?? (await import('xlsx'))
-  const data = rows.map((r: any) => ({
-    Row: r.row,
-    'Agent folio': r.folio,
-    'System notes': r.notes.map((n: any) => `#${n.folio}`).join(', '),
-    Reference: [...new Set(r.notes.map((n: any) => n.reference_number).filter(Boolean))].join(', '),
-    Customer: [...new Set(r.notes.map((n: any) => n.customer).filter(Boolean))].join(', '),
-    Master: r.mbl,
-    Type: r.notes.map((n: any) => `${n.inbound ? 'From agent' : 'From TM'} / ${n.type === 'C' ? 'Credit' : 'Debit'}`).join(', '),
-    Currency: rowCurrencies(r).join(' / '),
-    'Agent amount': r.agent_amount,
-    'System amount': r.system_amount,
-    Difference: r.difference,
-    Warnings: r.flags.map((f: string) => flagMeta(f).label).join(', '),
-    Observations: obsOf(r),
-  }))
-  const ws = XLSX.utils.json_to_sheet(data)
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, 'Selected notes')
-  XLSX.writeFile(wb, 'soa-bulk-load-selected.xlsx')
+  try {
+    loadingStore.loading = true
+    await saveObservations(rows)
+    XLSX = XLSX ?? (await import('xlsx'))
+    const data: any[] = rows.flatMap((r: any) =>
+      r.notes.map((n: any) => ({
+        Note: n.note_folio || n.folio,
+        'Reference #': n.reference_number ?? '',
+        'BL Master': n.master ?? '',
+        Type: `${n.inbound ? 'From agent' : 'From TM'} / ${n.type === 'C' ? 'Credit' : 'Debit'}`,
+        Currency: n.currency ?? '',
+        Amount: n.amount,
+        Observations: obsOf(r),
+      }))
+    )
+    const balance =
+      Math.round(rows.flatMap((r: any) => r.notes).reduce((acc: number, n: any) => acc + n.expected_agent_amount, 0) * 100) / 100
+    data.push({})
+    data.push({
+      Note: balance >= 0 ? 'Balance due to F.F. agent' : 'Balance due to TM',
+      Currency: [...new Set(data.map((d) => d.Currency).filter(Boolean))].join(' / '),
+      Amount: Math.abs(balance),
+    })
+    const ws = XLSX.utils.json_to_sheet(data)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Notes')
+    XLSX.writeFile(wb, 'soa-notes.xlsx')
+  } catch (e) {
+    console.error(e)
+  } finally {
+    setTimeout(() => loadingStore.stop(), 250)
+  }
 }
 
 const exportAttention = async () => {
