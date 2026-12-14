@@ -1176,8 +1176,12 @@ const viewInvoice = (payment: any) => {
     return
   }
   if (invoiceableType.includes('LineInvoiceRef')) {
-    router.push(`/invoices/lines/notes/viewref-${payment.chargeable?.invoice?.invoiceable_id}`)
-    return
+    // invoiceable es un LineInvoiceRef: la pantalla recibe el id de la factura (LineInvoice).
+    const lineInvoiceId = payment.chargeable?.invoice?.invoiceable?.line_invoice_id
+    if (lineInvoiceId) {
+      router.push(`/invoices/lines/notes/viewref-${lineInvoiceId}`)
+      return
+    }
   }
   if (invoiceableType.includes('SupplierReqPayment')) {
     // router.push(`/invoices/lines/notes/viewref-${payment.chargeable?.invoice?.invoiceable_id}`)
