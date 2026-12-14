@@ -212,7 +212,7 @@ const getInvoiceableLink = (invoice: any) => {
     return `/payments/agents/payments/view-${invoice.invoiceable_id}`
   }
   if (invoiceableName === 'Freight invoice') {
-    return `/invoices/lines/notes/view-${invoice.invoiceable_id}`
+    return `/invoices/lines/notes/viewref-${invoice.invoiceable_id}`
   }
   if (invoiceableName === 'Supplier Req. Payment') {
     return `/invoices/suppliers/cfdis/request-payment/view-${invoice.invoiceable_id}`

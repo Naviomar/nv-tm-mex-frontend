@@ -523,7 +523,7 @@ const searchInvoices = async () => {
 const viewInvoice = (payment: any) => {
   const invoiceableType = payment.chargeable?.invoice?.invoiceable_type
   if (invoiceableType.includes('LineInvoiceRef')) {
-    router.push(`/invoices/lines/notes/view-${payment.chargeable?.invoice?.invoiceable_id}`)
+    router.push(`/invoices/lines/notes/viewref-${payment.chargeable?.invoice?.invoiceable_id}`)
     return
   }
   snackbar.add({ type: 'error', text: 'Unknown invoice type' })
