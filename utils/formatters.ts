@@ -136,7 +136,8 @@ const getInvoiceableGlobalNumberId = (invoice: any) => {
     return invoice.invoice_number
   }
   if (invoiceableType.includes('LineInvoiceRef')) {
-    return invoice.invoiceable_id
+    // invoiceable_id es el id del renglón; se muestra el folio de la factura de naviera.
+    return invoice.invoiceable?.line_invoice?.folio || invoice.invoiceable?.line_invoice_id || invoice.invoiceable_id
   }
   if (invoiceableType.includes('PartyInvoice')) {
     return invoice.invoice_number
