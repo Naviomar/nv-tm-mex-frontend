@@ -212,7 +212,9 @@ const getInvoiceableLink = (invoice: any) => {
     return `/payments/agents/payments/view-${invoice.invoiceable_id}`
   }
   if (invoiceableName === 'Freight invoice') {
-    return `/invoices/lines/notes/viewref-${invoice.invoiceable_id}`
+    // invoiceable es un LineInvoiceRef: la pantalla recibe el id de la factura (LineInvoice), no el del renglón.
+    const lineInvoiceId = invoice.invoiceable?.line_invoice_id
+    return lineInvoiceId ? `/invoices/lines/notes/view-${lineInvoiceId}` : null
   }
   if (invoiceableName === 'Supplier Req. Payment') {
     return `/invoices/suppliers/cfdis/request-payment/view-${invoice.invoiceable_id}`
