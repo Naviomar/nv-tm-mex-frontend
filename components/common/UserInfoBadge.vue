@@ -59,22 +59,22 @@
                 </div>
                 <div v-if="entry.changes?.length" class="history-changes mt-1">
                   <div v-for="c in entry.changes" :key="c.field" class="history-change">
-                    <span class="text-medium-emphasis">{{ fieldLabel(c.field) }}</span>
-                    <span class="text-medium-emphasis line-through">{{ showVal(c.old) }}</span>
+                    <span class="text-medium-emphasis">{{ historyFieldLabel(c.field) }}:</span>
+                    <span
+                      class="text-medium-emphasis"
+                      :class="historyIsEmpty(c.old) ? 'italic' : 'line-through'"
+                    >{{ historyValue(c.field, c.old) }}</span>
                     <v-icon size="x-small">mdi-arrow-right</v-icon>
-                    <span class="font-medium">{{ showVal(c.new) }}</span>
+                    <span :class="historyIsEmpty(c.new) ? 'italic text-medium-emphasis' : 'font-medium'">{{ historyValue(c.field, c.new) }}</span>
                   </div>
                 </div>
                 <div v-else-if="entry.fields?.length" class="text-xs mt-1 text-medium-emphasis whitespace-normal">
-                  {{ entry.fields.map(fieldLabel).join(', ') }}
+                  {{ entry.fields.map(historyFieldLabel).join(', ') }}
                 </div>
               </template>
             </v-list-item>
           </v-list>
-          <div v-if="model" class="text-xs text-medium-emphasis mt-2">
-            <span v-if="historyError" class="text-error">Could not load history. </span>
-            Changes older than {{ retentionDays }} days are not kept in the log.
-          </div>
+          <div v-if="historyError" class="text-xs text-error mt-2">Could not load full history.</div>
         </v-card-text>
         <v-card-actions>
           <v-btn color="primary" size="x-small" @click="showDetails = false">Close</v-btn>
@@ -187,13 +187,8 @@ const entries = computed(() => {
   return list
 })
 
-const fieldLabel = (f: string) => {
-  const t = String(f).replace(/_/g, ' ')
-  return t.charAt(0).toUpperCase() + t.slice(1)
-}
 const historyLoading = ref(false)
 const historyError = ref(false)
-const retentionDays = ref(30)
 
 async function loadHistory() {
   const recordId = props.historyId ?? props.item?.id
@@ -203,7 +198,6 @@ async function loadHistory() {
   try {
     const res: any = await $api.systemLogs.recordHistory(props.model, recordId)
     history.value = res?.data ?? []
-    retentionDays.value = res?.retention_days ?? 30
   } catch (e) {
     historyError.value = true
   } finally {
@@ -224,10 +218,6 @@ function eventMeta(ev: any) {
   }
 }
 
-function showVal(v: any) {
-  if (v === null || v === undefined || v === '') return '∅'
-  return String(v)
-}
 
 onMounted(() => {
   usersStore.ensureUsers($api)
