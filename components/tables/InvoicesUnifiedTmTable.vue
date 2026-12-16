@@ -324,7 +324,7 @@
             </td>
             <td>{{ getCurrencyName(invoiceTm.invoice?.currency_id) }}</td>
             <td class="whitespace-nowrap">
-              <UserInfoBadge :item="invoiceTm">
+              <UserInfoBadge :item="invoiceTm" :model="invoiceTm.service_type === 'air' ? 'InvoiceAirTm' : 'InvoiceSeaTm'">
                 <div>{{ formatDateString(invoiceTm.created_at) }}</div>
               </UserInfoBadge>
             </td>
