@@ -67,7 +67,7 @@
             <span v-else>—</span>
           </td>
           <td class="p-2">
-            <UserInfoBadge :item="airInvoice">
+            <UserInfoBadge :item="airInvoice" :model="invoiceableModel(airInvoice.invoice)" :history-id="airInvoice.invoice?.invoiceable_id">
               {{ formatDateOnlyString(airInvoice.issue_date || airInvoice.created_at) }}
             </UserInfoBadge>
           </td>
@@ -108,6 +108,9 @@
   </div>
 </template>
 <script setup lang="ts">
+// Nombre corto del modelo de la factura (InvoiceSeaTm, InvoiceSeaWm, ...) para el historial del pop-up.
+const invoiceableModel = (inv: any): string | null => inv?.invoiceable_type?.split('\\').pop() ?? null
+
 const { $api } = useNuxtApp()
 const snackbar = useSnackbar()
 const loadingStore = useLoadingStore()

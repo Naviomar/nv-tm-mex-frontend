@@ -284,7 +284,7 @@
             </td>
             <td>{{ getCurrencyName(invoiceWm.invoice?.currency_id) }}</td>
             <td class="whitespace-nowrap">
-              <UserInfoBadge :item="invoiceWm">
+              <UserInfoBadge :item="invoiceWm" :model="invoiceWm.service_type === 'air' ? 'InvoiceAirWm' : 'InvoiceSeaWm'">
                 <div>{{ formatDateString(invoiceWm.created_at) }}</div>
               </UserInfoBadge>
             </td>

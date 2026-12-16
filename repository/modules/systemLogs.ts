@@ -50,6 +50,10 @@ class SystemLogsModule extends FetchFactory<any> {
     return this.call('GET', `${this.RESOURCE}/${id}`, fetchOptions)
   }
 
+  async recordHistory(model: string, id: number | string, fetchOptions?: FetchOptions) {
+    return this.call('GET', `/record-history?model=${encodeURIComponent(model)}&id=${id}`, fetchOptions)
+  }
+
   async metrics(fetchOptions?: FetchOptions) {
     return this.call('GET', `${this.RESOURCE}/metrics`, fetchOptions)
   }
