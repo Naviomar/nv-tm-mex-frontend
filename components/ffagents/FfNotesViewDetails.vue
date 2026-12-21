@@ -20,7 +20,7 @@
           <td colspan="10" class="text-center">No F.F. Agent Notes found</td>
         </tr>
         <tr v-for="(ffNote, index) in ffNotes" :key="`ff-note-${index}`" :class="colorRow(ffNote)">
-          <td class="whitespace-nowrap">{{ getFormatName(ffNote.format) }}</td>
+          <td class="whitespace-nowrap">{{ getFormatName(ffNote.inbound) }}</td>
           <td>
             <div>{{ getTypeName(ffNote.type) }}</div>
             <div v-if="ffNote.as_invoice === 1">
@@ -179,8 +179,8 @@ const ffNoteDetails = ref<any>({
   ffNote: null,
 })
 
-const getFormatName = (format: string) => {
-  return format === '0' ? 'From TM' : 'From Agent'
+const getFormatName = (inbound: number | string | boolean | null | undefined) => {
+  return Number(inbound) === 0 ? 'From TM' : 'From Agent'
 }
 
 const getTotalAmount = (creditDebit: any) => {
