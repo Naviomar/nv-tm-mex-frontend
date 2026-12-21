@@ -49,7 +49,7 @@
           />
         </div>
         <div class="col-span-1">
-          <v-text-field v-model="filters.folio" clearable density="compact" label="# Note (folio)" hide-details />
+          <v-text-field v-model="filters.folio" clearable density="compact" label="# Note (folio or Ref#-folio)" hide-details />
         </div>
         <div class="col-span-1 flex gap-2">
           <v-btn size="small" color="secondary" @click="$emit('clear')"> Clear </v-btn>
