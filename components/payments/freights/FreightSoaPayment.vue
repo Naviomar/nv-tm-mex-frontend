@@ -138,6 +138,14 @@
                     >
                       {{ ffNoteMissingThings(note) }}
                     </v-chip>
+                    <div v-if="note.deleted_at" class="max-w-[200px] whitespace-normal break-words text-xs">
+                      <div class="font-semibold text-error">Cancellation reason:</div>
+                      <div>{{ note.cancelled_reason || 'No reason recorded' }}</div>
+                      <div class="text-medium-emphasis">
+                        {{ note.cancelled_user?.name }}
+                        <span v-if="note.cancelled_at">· {{ String(note.cancelled_at).slice(0, 10) }}</span>
+                      </div>
+                    </div>
                   </div>
                 </td>
                 <td v-if="hasCheckedNotes">
@@ -237,11 +245,11 @@
                 </td>
 
                 <td class="max-w-[220px] whitespace-normal! break-words!">
-                  <v-tooltip v-if="note.deleted_at" location="top" :text="`Notes: ${note.cancelled_reason}`">
+                  <v-tooltip v-if="note.deleted_at" location="top" :text="`Notes: ${note.cancelled_reason || 'No reason recorded'}`">
                     <template v-slot:activator="{ props }">
                       <div v-bind="props" class="flex gap-2 items-start cursor-help">
                         <v-icon color="red">mdi-delete</v-icon>
-                        <span class="line-clamp-2">Notes: {{ note.cancelled_reason }}</span>
+                        <span class="line-clamp-2">Notes: {{ note.cancelled_reason || 'No reason recorded' }}</span>
                       </div>
                     </template>
                   </v-tooltip>
@@ -878,9 +886,10 @@ const sendToPay = async () => {
 
 const getFreightSoa = async () => {
   try {
-    // if not freightId, freightGroupId or consigneeId
-    if (!filters.value.freightId && !filters.value.freightGroupId && !filters.value.consigneeId) {
-      snackbar.add({ type: 'error', text: 'Please select a freight forwarder, group, or consignee' })
+    // the note # (folio) alone is enough: the agent comes from the note itself
+    const hasFolio = String(filters.value.folio ?? '').trim() !== ''
+    if (!hasFolio && !filters.value.freightId && !filters.value.freightGroupId && !filters.value.consigneeId) {
+      snackbar.add({ type: 'error', text: 'Please select a freight forwarder or group, or search by note # (folio)' })
       return
     }
 
