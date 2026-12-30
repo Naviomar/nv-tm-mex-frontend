@@ -306,6 +306,7 @@ import type { DateOrString, CatalogOption, ControlOperacionesFilters } from '~/t
 
 const { $api } = useNuxtApp()
 const snackbar = useSnackbar()
+const { saveReport } = useReportDownload()
 const loadingStore = useLoadingStore()
 
 // Helper to format date as YYYY-MM-DD
@@ -389,6 +390,7 @@ const applyFilters = async () => {
     const queryFilters = {
       useLegacy: useLegacyData.value,
       useNew: useNewData.value,
+      noticeWhenEmpty: true,
       filters: {
         dateRange: [formatDate(filters.value.fromDate), formatDate(filters.value.toDate)],
         voyage: filters.value.voyage_id,
@@ -405,17 +407,7 @@ const applyFilters = async () => {
 
     const response = await $api.controlOperaciones.exportExcel(queryFilters)
 
-    const blob = new Blob([response], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    })
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', `TM_controlOps_${formatDate(new Date())}.xlsx`)
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.URL.revokeObjectURL(url)
+    if (!(await saveReport(response, `TM_controlOps_${formatDate(new Date())}.xlsx`))) return
 
     snackbar.add({
       text: 'Report generated and downloaded successfully.',

@@ -443,6 +443,7 @@ import type { DateOrString, CatalogOption, ExportAccountStatementFilters } from 
 
 const { $api } = useNuxtApp()
 const snackbar = useSnackbar()
+const { saveReport } = useReportDownload()
 const loadingStore = useLoadingStore()
 
 function formatDate(date: DateOrString) {
@@ -514,6 +515,7 @@ const applyFilters = async () => {
     const queryFilters = {
       useLegacy: useLegacyData.value,
       useNew: useNewData.value,
+      noticeWhenEmpty: true,
       filters: {
         dateRange: [
           formatDate(filters.value.fromDate),
@@ -539,17 +541,7 @@ const applyFilters = async () => {
 
     const response = await $api.exportAccountStatement.exportExcel(queryFilters)
 
-    const blob = new Blob([response], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    })
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', `export_account_statement_${formatDate(new Date())}.xlsx`)
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.URL.revokeObjectURL(url)
+    await saveReport(response, `export_account_statement_${formatDate(new Date())}.xlsx`)
   } catch (e: unknown) {
     console.error(e)
     const err = e as { response?: { status?: number } }
