@@ -495,6 +495,7 @@ import type { DateOrString, CatalogOption, ImportRepoFilters } from '~/typings/r
 
 const { $api } = useNuxtApp()
 const snackbar = useSnackbar()
+const { saveReport } = useReportDownload()
 const loadingStore = useLoadingStore()
 
 // Helper to format date as YYYY-MM-DD (handles both Date objects and strings)
@@ -587,6 +588,7 @@ const applyFilters = async () => {
     const queryFilters = {
       useLegacy: useLegacyData.value,
       useNew: useNewData.value,
+      noticeWhenEmpty: true,
       filters: {
         dateRange: [
           formatDate(filters.value.fromDate),
@@ -614,18 +616,7 @@ const applyFilters = async () => {
     // Send request to the API
     const response = await $api.importRepo.exportExcel(queryFilters)
 
-    // Download the Excel report
-    const blob = new Blob([response], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    })
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', `import_repo_general_${formatDate(new Date())}.xlsx`)
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.URL.revokeObjectURL(url)
+    await saveReport(response, `import_repo_general_${formatDate(new Date())}.xlsx`)
   } catch (e: any) {
     console.error(e)
     // if status code 403 show snackbar about permissions

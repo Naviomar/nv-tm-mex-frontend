@@ -182,6 +182,7 @@
 <script setup lang="ts">
 const { $api } = useNuxtApp()
 const snackbar = useSnackbar()
+const { saveReport } = useReportDownload()
 const loadingStore = useLoadingStore()
 
 const useLegacyData = ref(true)
@@ -215,6 +216,7 @@ const applyFilters = async () => {
     const queryFilters = {
       useLegacy: useLegacyData.value,
       useNew: useNewData.value,
+      noticeWhenEmpty: true,
       filters: {
         report_type: filters.value.report_type,
         start_year: filters.value.start_year,
@@ -228,23 +230,12 @@ const applyFilters = async () => {
 
     const response = await $api.reports.exportComparativeTeusExportExcel(queryFilters)
 
-    const blob = new Blob([response], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    })
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-
     const downloadName =
       filters.value.report_type === 'yearly'
         ? `TM_TEUS_yearly_export_${filters.value.start_year}_${filters.value.end_year}.xlsx`
         : `TM_TEUS_monthly_export_${filters.value.year}.xlsx`
 
-    link.setAttribute('download', downloadName)
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.URL.revokeObjectURL(url)
+    if (!(await saveReport(response, downloadName))) return
 
     snackbar.add({
       text: 'Report generated successfully!',
