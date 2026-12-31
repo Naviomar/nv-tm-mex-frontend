@@ -923,13 +923,23 @@ const hasBankMovAmountAvailable = computed(() => {
   return bankMovement.value.amount_available > 0
 })
 
+const MAX_DEPOSIT_COMMISSION = 100
+const MAX_RETENTION_PERCENTAGE = 10
+
+// Lo máximo que se puede cubrir en un cargo: comisión tope + retención tope
+// (la retención se calcula sobre el total de la factura, igual que en backend).
+const maxCommissionRetention = (payment: any) => {
+  const maxRetention = Math.round(getInvoiceTotal(payment) * MAX_RETENTION_PERCENTAGE) / 100
+  return MAX_DEPOSIT_COMMISSION + maxRetention
+}
+
 const eligibleChargesForCommission = computed(() => {
   if (!bankMovement.value?.all_payments) return []
   return bankMovement.value.all_payments.filter((p: any) => {
     if (p.deleted_at) return false
     if (p.chargeable_type?.includes('Payable')) return false
     const pending = p.chargeable?.pending_balance
-    return pending > 0 && pending <= 100
+    return pending > 0 && pending <= maxCommissionRetention(p)
   })
 })
 
@@ -1025,7 +1035,13 @@ const commissionFormData = reactive<Record<number, { commission_amount: number |
 const commissionForm = computed(() => {
   eligibleChargesForCommission.value.forEach((p: any) => {
     if (!commissionFormData[p.id]) {
-      commissionFormData[p.id] = { commission_amount: p.chargeable?.pending_balance ?? null, retention_percentage: null }
+      // Un pendiente mayor al tope de comisión no se puede cubrir solo con
+      // comisión: se deja vacío para que el usuario capture el desglose.
+      const pending = p.chargeable?.pending_balance ?? null
+      commissionFormData[p.id] = {
+        commission_amount: pending !== null && pending <= MAX_DEPOSIT_COMMISSION ? pending : null,
+        retention_percentage: null,
+      }
     }
   })
   return commissionFormData
